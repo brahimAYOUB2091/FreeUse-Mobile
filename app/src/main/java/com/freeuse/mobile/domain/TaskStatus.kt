@@ -1,0 +1,5 @@
+package com.freeuse.mobile.domain
+enum class TaskStatus {
+    CREATED, PLANNED, AWAITING_APPROVAL, SCHEDULED, RUNNING,
+    VERIFYING, COMPLETED, FAILED, CANCELLED, PAUSED
+}
