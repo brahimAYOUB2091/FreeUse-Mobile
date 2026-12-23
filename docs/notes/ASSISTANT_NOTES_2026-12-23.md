@@ -8,7 +8,7 @@ Read Claude's review comment on PR #1, fix the reported issues on the existing P
 
 - Destructive/payment verbs are intercepted before capability keyword matching and return `UNSAFE_OR_UNSUPPORTED_ACTION`.
 - Negated send requests in English and Arabic require clarification and cannot create a send plan.
-- Arabic keyword matching now tokenizes words and strips common conjunction/preposition/definite-article prefixes instead of matching arbitrary substrings. This prevents «المبرد» / «مبردة» from matching «رد».
+- Arabic keyword matching now tokenizes words and strips common conjunction/preposition/definite-article prefixes instead of matching arbitrary substrings. Safety verbs are checked after the same prefix normalization. This prevents «المبرد» / «مبردة» from matching «رد».
 - Explicit reminders are classified as `personal.reminder.create`, separate from `personal.schedule`.
 - `personal.reminder.create` is registered at R2 with `approvalRequired = false`; `personal.schedule` retains its registry approval policy.
 - Polite English reminder prefix «Please remind me...» is recognized.
@@ -39,7 +39,7 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 
 - Before these review fixes, the PR-head commit `63892b18b3cf9b05ee306b4e8ca398b118939427` had an Android CI run `51452916168` with conclusion `success`; its build/test and debug APK upload steps completed successfully.
 - That earlier green run does **not** validate the review-fix commits.
-- A new CI run for the updated PR head must complete before the new changes can be called verified.
+- A new Android CI run was queued for the updated PR head after the review-fix commits. It was still in progress at the last check; the result is pending and the changes are not yet verified by CI.
 
 ## PR and safety status
 
