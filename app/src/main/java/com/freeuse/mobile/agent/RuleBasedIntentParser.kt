@@ -21,7 +21,11 @@ class RuleBasedIntentParser : IntentParser {
         ),
         IntentRule(
             "personal.schedule",
-            listOf("schedule", "remind", "calendar", "appointment", "موعد", "ذكرني", "جدول", "تذكير")
+            listOf("schedule", "calendar", "appointment", "موعد", "جدول")
+        ),
+        IntentRule(
+            "personal.reminder.create",
+            listOf("تذكير")
         ),
         IntentRule(
             "task.organize",
@@ -29,16 +33,35 @@ class RuleBasedIntentParser : IntentParser {
         )
     )
 
+    private val destructiveOrPaymentEnglish =
+        Regex("""\b(delete|remove|erase|pay|purchase|buy)\b""")
+    private val negatedCommunicationEnglish =
+        Regex("""\b(?:don't|do not|never|cannot|can't)\s+(?:send|email|reply|message)\b""")
+
+    private val destructiveOrPaymentArabic = setOf(
+        "احذف", "حذف", "امسح", "الغ", "ادفع", "دفع", "اشتري", "شراء"
+    )
+    private val communicationArabic = setOf("ارسل", "ترسل", "ابعث", "تبعت", "رد")
+    private val negationArabic = setOf("لا", "لم", "لن", "ما")
+
     override fun parse(userText: String): IntentParseResult {
         val original = userText.trim()
         require(original.isNotEmpty()) { "Please enter a task first." }
 
         val normalized = normalize(original)
+        val tokens = arabicTokens(normalized)
 
-        // A clear reminder command describes a scheduled intention; words inside
-        // its payload (for example, "send an email") must not trigger sending.
+        // Explicit reminders are user-authorized scheduling requests. Their payload
+        // must not be reinterpreted as an immediate send, payment, or delete action.
         if (startsWithExplicitReminder(normalized)) {
-            return parsed(original, "personal.schedule")
+            return parsed(original, "personal.reminder.create")
+        }
+
+        if (isNegatedCommunication(normalized, tokens) ||
+            destructiveOrPaymentEnglish.containsMatchIn(normalized) ||
+            tokens.any { it in destructiveOrPaymentArabic }
+        ) {
+            return clarification(original, ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
         }
 
         val matches = rules.filter { rule ->
@@ -74,11 +97,18 @@ class RuleBasedIntentParser : IntentParser {
             ClarificationReason.AMBIGUOUS_INTENT ->
                 if (arabic) "هل يمكنك توضيح الإجراء المقصود؟ يبدو أن الطلب يحتمل أكثر من نوع مهمة."
                 else "Could you clarify the intended action? This request matches more than one task type."
+            ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION ->
+                if (arabic) "هل يمكنك توضيح طلبك؟ لا أستطيع افتراض تنفيذ حذف أو دفع أو إجراء منفي."
+                else "Could you clarify? I will not infer a delete, payment, or negated action."
         }
         return IntentParseResult.NeedsClarification(original, reason, question)
     }
 
     private fun startsWithExplicitReminder(text: String): Boolean {
+        val withoutPolitePrefix = text
+            .removePrefix("please ")
+            .removePrefix("could you ")
+            .removePrefix("can you ")
         val prefixes = listOf(
             "remind me",
             "remember to",
@@ -88,15 +118,47 @@ class RuleBasedIntentParser : IntentParser {
             "لا تنسى",
             "لا تنس"
         )
-        return prefixes.any { text.startsWith(it) }
+        return prefixes.any { withoutPolitePrefix.startsWith(it) }
+    }
+
+    private fun isNegatedCommunication(text: String, tokens: List<String>): Boolean {
+        if (negatedCommunicationEnglish.containsMatchIn(text)) return true
+        return tokens.indices.any { index ->
+            tokens[index] in negationArabic &&
+                tokens.drop(index + 1).take(3).any { it in communicationArabic }
+        }
     }
 
     private fun containsKeyword(text: String, keyword: String): Boolean {
         val isArabic = keyword.any { it in '\u0600'..'\u06FF' }
-        if (isArabic) return text.contains(keyword)
+        if (isArabic) {
+            return arabicTokens(text).any { token -> stripKnownArabicPrefixes(token) == keyword }
+        }
 
         val pattern = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(keyword)}(?![\\p{L}\\p{N}])")
         return pattern.containsMatchIn(text)
+    }
+
+    private fun arabicTokens(text: String): List<String> =
+        text.split(Regex("[^\\p{IsArabic}\\p{IsDigit}]+")).filter { it.isNotBlank() }
+
+    private fun stripKnownArabicPrefixes(rawToken: String): String {
+        var token = rawToken
+        var changed = true
+        while (changed && token.length > 2) {
+            changed = false
+            when {
+                token.startsWith("ال") && token.length > 3 -> {
+                    token = token.drop(2)
+                    changed = true
+                }
+                token.first() in listOf('و', 'ف', 'ب', 'ك', 'ل') && token.length > 3 -> {
+                    token = token.drop(1)
+                    changed = true
+                }
+            }
+        }
+        return token
     }
 
     private fun normalize(value: String): String =
