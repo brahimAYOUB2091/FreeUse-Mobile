@@ -6,7 +6,8 @@ enum class RiskTier { R0, R1, R2, R3 }
 
 enum class ClarificationReason {
     UNKNOWN_INTENT,
-    AMBIGUOUS_INTENT
+    AMBIGUOUS_INTENT,
+    UNSAFE_OR_UNSUPPORTED_ACTION
 }
 
 data class ParsedIntent(
