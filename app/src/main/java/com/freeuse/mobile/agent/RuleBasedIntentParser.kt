@@ -59,7 +59,7 @@ class RuleBasedIntentParser : IntentParser {
 
         if (isNegatedCommunication(normalized, tokens) ||
             destructiveOrPaymentEnglish.containsMatchIn(normalized) ||
-            tokens.any { it in destructiveOrPaymentArabic }
+            tokens.any { stripKnownArabicPrefixes(it) in destructiveOrPaymentArabic }
         ) {
             return clarification(original, ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
         }
