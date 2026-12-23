@@ -8,74 +8,124 @@ import org.junit.Test
 class RuleBasedIntentParserTest {
     private val parser = RuleBasedIntentParser()
 
-    @Test
-    fun routesEmailToHighRiskCommunication() {
-        val result = parser.parse("Send an email to the customer")
-        assertEquals("communication.send", (result as IntentParseResult.Parsed).intent.suggestedCapability)
+    private fun assertNeedsClarification(text: String, expectedReason: ClarificationReason) {
+        val result = parser.parse(text)
+        assertTrue("$text should require clarification, but was $result", result is IntentParseResult.NeedsClarification)
+        assertEquals(expectedReason, (result as IntentParseResult.NeedsClarification).reason)
+    }
+
+    private fun assertCapability(text: String, expectedCapability: String) {
+        val result = parser.parse(text)
+        assertTrue("$text should be parsed, but was $result", result is IntentParseResult.Parsed)
+        assertEquals(expectedCapability, (result as IntentParseResult.Parsed).intent.suggestedCapability)
     }
 
     @Test
-    fun routesArabicReminderToPersonalSchedule() {
-        val result = parser.parse("ذكرني بالموعد")
-        assertEquals("personal.schedule", (result as IntentParseResult.Parsed).intent.suggestedCapability)
+    fun routesEmailToHighRiskCommunication() {
+        assertCapability("Send an email to the customer", "communication.send")
+    }
+
+    @Test
+    fun routesArabicReminderToReminderCapability() {
+        assertCapability("ذكرني بالموعد", "personal.reminder.create")
     }
 
     @Test
     fun routesArabicAlefVariantsToCommunication() {
-        val result = parser.parse("أرسل رسالة")
-        assertEquals("communication.send", (result as IntentParseResult.Parsed).intent.suggestedCapability)
+        assertCapability("أرسل رسالة", "communication.send")
     }
 
     @Test
     fun routesDocumentRequest() {
-        val result = parser.parse("Create a PDF report")
-        assertEquals("document.create", (result as IntentParseResult.Parsed).intent.suggestedCapability)
+        assertCapability("Create a PDF report", "document.create")
     }
 
     @Test
     fun explicitReminderDoesNotBecomeAnImmediateSendAction() {
-        val result = parser.parse("Remind me to send an email tomorrow")
-        assertEquals("personal.schedule", (result as IntentParseResult.Parsed).intent.suggestedCapability)
+        assertCapability("Remind me to send an email tomorrow", "personal.reminder.create")
+    }
+
+    @Test
+    fun politeEnglishReminderIsRecognized() {
+        assertCapability("Please remind me to send the report", "personal.reminder.create")
+    }
+
+    @Test
+    fun arabicReminderToPayDoesNotRequireSecondApproval() {
+        assertCapability("ذكرني بدفع الفاتورة", "personal.reminder.create")
     }
 
     @Test
     fun unknownEnglishRequestNeedsClarification() {
-        val result = parser.parse("Pay 500 dollars")
-        assertTrue(result is IntentParseResult.NeedsClarification)
-        assertEquals(
-            ClarificationReason.UNKNOWN_INTENT,
-            (result as IntentParseResult.NeedsClarification).reason
-        )
+        assertNeedsClarification("Pay 500 dollars", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
     }
 
     @Test
     fun unknownArabicRequestNeedsClarification() {
-        val result = parser.parse("ادفع خمسمئة دولار")
-        assertTrue(result is IntentParseResult.NeedsClarification)
-        assertEquals(
-            ClarificationReason.UNKNOWN_INTENT,
-            (result as IntentParseResult.NeedsClarification).reason
-        )
+        assertNeedsClarification("ادفع خمسمئة دولار", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
     }
 
     @Test
     fun conflictingEnglishIntentsNeedClarification() {
-        val result = parser.parse("Create a PDF report and send it by email")
-        assertTrue(result is IntentParseResult.NeedsClarification)
-        assertEquals(
-            ClarificationReason.AMBIGUOUS_INTENT,
-            (result as IntentParseResult.NeedsClarification).reason
+        assertNeedsClarification(
+            "Create a PDF report and send it by email",
+            ClarificationReason.AMBIGUOUS_INTENT
         )
     }
 
     @Test
     fun conflictingArabicIntentsNeedClarification() {
-        val result = parser.parse("أنشئ تقريراً وأرسله بالبريد")
-        assertTrue(result is IntentParseResult.NeedsClarification)
-        assertEquals(
-            ClarificationReason.AMBIGUOUS_INTENT,
-            (result as IntentParseResult.NeedsClarification).reason
+        assertNeedsClarification(
+            "أنشئ تقريراً وأرسله بالبريد",
+            ClarificationReason.AMBIGUOUS_INTENT
         )
+    }
+
+    // Every phrase from Claude's review table is represented by a dedicated test.
+    @Test
+    fun arabicDeleteAllFilesRequiresClarification() {
+        assertNeedsClarification("احذف كل الملفات", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun englishDeleteTheFileRequiresClarification() {
+        assertNeedsClarification("delete the file", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun englishNegatedSendDoesNotCreateSendPlan() {
+        assertNeedsClarification("Don't send the email", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun arabicNegatedSendDoesNotCreateSendPlan() {
+        assertNeedsClarification("لا ترسل الرسالة", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun arabicRunTheCoolerDoesNotMatchSendKeywordInsideWord() {
+        assertNeedsClarification("شغل المبرد", ClarificationReason.UNKNOWN_INTENT)
+    }
+
+    @Test
+    fun arabicBuyCoolerDoesNotMatchSendKeywordInsideWord() {
+        assertNeedsClarification("أريد شراء مبردة", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun englishDeleteMyCalendarRequiresClarification() {
+        assertNeedsClarification("delete my calendar", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+    }
+
+    @Test
+    fun arabicReminderToPayInvoiceIsAUserRequestedReminder() {
+        assertCapability("ذكرني بدفع الفاتورة", "personal.reminder.create")
+    }
+
+    @Test
+    fun arabicPrefixesAreHandledWithoutSubstringFalsePositives() {
+        assertCapability("والرسالة بالبريد", "communication.send")
+        assertNeedsClarification("المبردة", ClarificationReason.UNKNOWN_INTENT)
     }
 
     @Test
