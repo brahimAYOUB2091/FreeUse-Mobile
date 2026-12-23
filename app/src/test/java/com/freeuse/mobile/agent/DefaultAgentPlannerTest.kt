@@ -46,17 +46,27 @@ class DefaultAgentPlannerTest {
     fun scheduleCapabilityUsesRegistryPolicy() {
         val step = planner.createPlan(
             "task-5",
-            ParsedIntent("remind me", "remind me", "personal.schedule", 0.9)
+            ParsedIntent("schedule appointment", "schedule appointment", "personal.schedule", 0.9)
         ).steps.single()
         assertEquals(RiskTier.R2, step.riskTier)
         assertTrue(step.approvalRequired)
     }
 
     @Test
+    fun reminderCapabilityUsesRegistryPolicyWithoutSecondApproval() {
+        val step = planner.createPlan(
+            "task-6",
+            ParsedIntent("remind me to pay invoice", "remind me to pay invoice", "personal.reminder.create", 0.9)
+        ).steps.single()
+        assertEquals(RiskTier.R2, step.riskTier)
+        assertFalse(step.approvalRequired)
+    }
+
+    @Test
     fun rejectsCapabilitiesMissingFromRegistry() {
         assertThrows(IllegalArgumentException::class.java) {
             planner.createPlan(
-                "task-6",
+                "task-7",
                 ParsedIntent("unknown", "unknown", "unknown.capability", 0.1)
             )
         }
