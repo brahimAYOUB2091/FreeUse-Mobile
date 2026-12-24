@@ -53,3 +53,21 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 - Branch: `feat/phase-2-safe-intent-planning`
 - PR: #1 targeting `docs/engineering-foundation`
 - Keep PR #1 open and unmerged. Do not modify `main`.
+
+
+## Claude second review — leading-verb allowlist
+
+- Replaced the growing destructive-word denylist with a positive allowlist of leading action verbs mapped to a capability.
+- Only a recognized leading verb is accepted after a small set of polite prefixes in English or Arabic; all other openings return clarification.
+- Kept explicit reminder phrases as a separate exception mapped to `personal.reminder.create`.
+- Added dedicated parser tests for every phrase in Claude's second review table:
+  - `Do not ever send the email`
+  - «لا تقم بإرسال الرسالة»
+  - «سأحذف التقرير»
+  - «أزل الملف»
+  - «احذفها من الملف»
+  - `removing the file`
+  - `deleting my report`
+- Added positive tests for allowed leading verbs after polite prefixes.
+- CI status for this commit: pending until the new GitHub Actions run completes.
+- PR #1 remains open and must not be merged without explicit approval.
