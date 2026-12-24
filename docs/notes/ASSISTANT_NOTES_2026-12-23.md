@@ -35,11 +35,17 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 - `app/src/test/java/com/freeuse/mobile/agent/DefaultAgentPlannerTest.kt`
 - `docs/architecture/PHASE_2_INTENT_PLANNING.md`
 
+## CI failure investigation and fixes
+
+- The screenshot's two red checks were Android CI push and pull_request events; both were the same Gradle build/test failure, not independent source failures.
+- The failing run `51454590813` showed 29 unit tests with 2 failures: `AgentOrchestratorClarificationTest.unknownRequestDoesNotCallPlannerOrCreatePlan` expected UNKNOWN for `Pay 500 dollars`, while the parser correctly classifies it as UNSAFE_OR_UNSUPPORTED_ACTION; the test expectation was corrected.
+- `RuleBasedIntentParserTest.conflictingArabicIntentsNeedClarification` exposed a tokenization regression: the prefix stripper removed the initial ب from the ordinary word «بريد». It now strips ب only in the attached form «بال...», preserving «بريد» while still handling «بالبريد».
+
 ## CI status
 
 - Before these review fixes, the PR-head commit `63892b18b3cf9b05ee306b4e8ca398b118939427` had an Android CI run `51452916168` with conclusion `success`; its build/test and debug APK upload steps completed successfully.
 - That earlier green run does **not** validate the review-fix commits.
-- A new Android CI run was queued for the updated PR head after the review-fix commits. It was still in progress at the last check; the result is pending and the changes are not yet verified by CI.
+- A new Android CI run is expected from the latest fix commits; its result must be checked before claiming the fix is validated.
 
 ## PR and safety status
 
