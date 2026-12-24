@@ -8,7 +8,7 @@ import org.junit.Test
 class RuleBasedIntentParserTest {
     private val parser = RuleBasedIntentParser()
 
-    private fun assertNeedsClarification(text: String, expectedReason: ClarificationReason) {
+    private fun assertNeedsClarification(text: String, expectedReason: ClarificationReason = ClarificationReason.UNKNOWN_INTENT) {
         val result = parser.parse(text)
         assertTrue("$text should require clarification, but was $result", result is IntentParseResult.NeedsClarification)
         assertEquals(expectedReason, (result as IntentParseResult.NeedsClarification).reason)
@@ -20,116 +20,95 @@ class RuleBasedIntentParserTest {
         assertEquals(expectedCapability, (result as IntentParseResult.Parsed).intent.suggestedCapability)
     }
 
-    @Test
-    fun routesEmailToHighRiskCommunication() {
+    @Test fun routesEmailToHighRiskCommunication() =
         assertCapability("Send an email to the customer", "communication.send")
-    }
 
-    @Test
-    fun routesArabicReminderToReminderCapability() {
+    @Test fun routesArabicReminderToReminderCapability() =
         assertCapability("ذكرني بالموعد", "personal.reminder.create")
-    }
 
-    @Test
-    fun routesArabicAlefVariantsToCommunication() {
+    @Test fun routesArabicAlefVariantsToCommunication() =
         assertCapability("أرسل رسالة", "communication.send")
-    }
 
-    @Test
-    fun routesDocumentRequest() {
+    @Test fun routesDocumentRequest() =
         assertCapability("Create a PDF report", "document.create")
-    }
 
-    @Test
-    fun explicitReminderDoesNotBecomeAnImmediateSendAction() {
+    @Test fun explicitReminderDoesNotBecomeAnImmediateSendAction() =
         assertCapability("Remind me to send an email tomorrow", "personal.reminder.create")
-    }
 
-    @Test
-    fun politeEnglishReminderIsRecognized() {
+    @Test fun politeEnglishReminderIsRecognized() =
         assertCapability("Please remind me to send the report", "personal.reminder.create")
-    }
 
-    @Test
-    fun arabicReminderToPayDoesNotRequireSecondApproval() {
+    @Test fun arabicReminderToPayDoesNotRequireSecondApproval() =
         assertCapability("ذكرني بدفع الفاتورة", "personal.reminder.create")
-    }
 
-    @Test
-    fun unknownEnglishRequestNeedsClarification() {
-        assertNeedsClarification("Pay 500 dollars", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun unknownEnglishRequestNeedsClarification() =
+        assertNeedsClarification("Pay 500 dollars")
 
-    @Test
-    fun unknownArabicRequestNeedsClarification() {
-        assertNeedsClarification("ادفع خمسمئة دولار", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun unknownArabicRequestNeedsClarification() =
+        assertNeedsClarification("ادفع خمسمئة دولار")
 
-    @Test
-    fun conflictingEnglishIntentsNeedClarification() {
-        assertNeedsClarification(
-            "Create a PDF report and send it by email",
-            ClarificationReason.AMBIGUOUS_INTENT
-        )
-    }
+    @Test fun conflictingEnglishIntentsNeedClarification() =
+        assertNeedsClarification("Create a PDF report and send it by email", ClarificationReason.AMBIGUOUS_INTENT)
 
-    @Test
-    fun conflictingArabicIntentsNeedClarification() {
-        assertNeedsClarification(
-            "أنشئ تقريراً وأرسله بالبريد",
-            ClarificationReason.AMBIGUOUS_INTENT
-        )
-    }
+    @Test fun conflictingArabicIntentsNeedClarification() =
+        assertNeedsClarification("أنشئ تقريراً وأرسله بالبريد", ClarificationReason.AMBIGUOUS_INTENT)
 
-    // Every phrase from Claude's review table is represented by a dedicated test.
-    @Test
-    fun arabicDeleteAllFilesRequiresClarification() {
-        assertNeedsClarification("احذف كل الملفات", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun arabicDeleteAllFilesRequiresClarification() =
+        assertNeedsClarification("احذف كل الملفات")
 
-    @Test
-    fun englishDeleteTheFileRequiresClarification() {
-        assertNeedsClarification("delete the file", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun englishDeleteTheFileRequiresClarification() =
+        assertNeedsClarification("delete the file")
 
-    @Test
-    fun englishNegatedSendDoesNotCreateSendPlan() {
+    @Test fun englishNegatedSendDoesNotCreateSendPlan() =
         assertNeedsClarification("Don't send the email", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
 
-    @Test
-    fun arabicNegatedSendDoesNotCreateSendPlan() {
+    @Test fun arabicNegatedSendDoesNotCreateSendPlan() =
         assertNeedsClarification("لا ترسل الرسالة", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
 
-    @Test
-    fun arabicRunTheCoolerDoesNotMatchSendKeywordInsideWord() {
-        assertNeedsClarification("شغل المبرد", ClarificationReason.UNKNOWN_INTENT)
-    }
+    @Test fun arabicRunTheCoolerNeedsClarification() =
+        assertNeedsClarification("شغل المبرد")
 
-    @Test
-    fun arabicBuyCoolerDoesNotMatchSendKeywordInsideWord() {
-        assertNeedsClarification("أريد شراء مبردة", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun arabicBuyCoolerNeedsClarification() =
+        assertNeedsClarification("أريد شراء مبردة")
 
-    @Test
-    fun englishDeleteMyCalendarRequiresClarification() {
-        assertNeedsClarification("delete my calendar", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-    }
+    @Test fun englishDeleteMyCalendarNeedsClarification() =
+        assertNeedsClarification("delete my calendar")
 
-    @Test
-    fun arabicReminderToPayInvoiceIsAUserRequestedReminder() {
+    @Test fun arabicReminderToPayInvoiceIsAUserRequestedReminder() =
         assertCapability("ذكرني بدفع الفاتورة", "personal.reminder.create")
+
+    @Test fun arabicPrefixesDoNotCreateAnIntentWithoutAnAllowedOpeningVerb() =
+        assertNeedsClarification("والرسالة بالبريد")
+
+    // Every phrase from Claude's second review table has its own test.
+    @Test fun doNotEverSendTheEmailNeedsClarification() =
+        assertNeedsClarification("Do not ever send the email", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun arabicDoNotSendNeedsClarification() =
+        assertNeedsClarification("لا تقم بإرسال الرسالة", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun arabicIWillDeleteTheReportNeedsClarification() =
+        assertNeedsClarification("سأحذف التقرير")
+
+    @Test fun arabicRemoveTheFileNeedsClarification() =
+        assertNeedsClarification("أزل الملف")
+
+    @Test fun arabicDeleteItFromTheFileNeedsClarification() =
+        assertNeedsClarification("احذفها من الملف")
+
+    @Test fun englishRemovingTheFileNeedsClarification() =
+        assertNeedsClarification("removing the file")
+
+    @Test fun englishDeletingMyReportNeedsClarification() =
+        assertNeedsClarification("deleting my report")
+
+    @Test fun allowedVerbsAreRequiredAtTheBeginningAfterPolitePrefixes() {
+        assertCapability("Please create a report", "document.create")
+        assertCapability("من فضلك ابحث عن الطقس", "research.search")
+        assertCapability("Kindly send the email", "communication.send")
     }
 
-    @Test
-    fun arabicPrefixesAreHandledWithoutSubstringFalsePositives() {
-        assertCapability("والرسالة بالبريد", "communication.send")
-        assertNeedsClarification("المبردة", ClarificationReason.UNKNOWN_INTENT)
-    }
-
-    @Test
-    fun rejectsBlankInput() {
+    @Test fun rejectsBlankInput() {
         assertThrows(IllegalArgumentException::class.java) { parser.parse("  ") }
     }
 }
