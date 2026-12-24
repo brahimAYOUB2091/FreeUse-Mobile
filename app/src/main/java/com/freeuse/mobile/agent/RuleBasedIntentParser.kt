@@ -127,14 +127,18 @@ class RuleBasedIntentParser : IntentParser {
         if (firstToken in setOf("don't", "dont", "never", "cannot", "can't", "لا", "لم", "لن", "ما")) {
             return true
         }
-        return command.startsWith("do not ") || command.startsWith("لا تقم ") ||
-            command.startsWith("لا ترسل ")
+        return command.startsWith("do not ") || command.startsWith("don't ") ||
+            command.startsWith("dont ") || command.startsWith("don’t ") ||
+            command.startsWith("لا تقم ") || command.startsWith("لا ترسل ")
     }
 
     private fun containsKeyword(text: String, keyword: String): Boolean {
         val isArabic = keyword.any { it in '\u0600'..'\u06FF' }
         if (isArabic) {
-            return arabicTokens(text).any { token -> stripKnownArabicPrefixes(token) == keyword }
+            return arabicTokens(text).any { token ->
+                val normalizedToken = stripKnownArabicPrefixes(token)
+                normalizedToken == keyword || normalizedToken == "${keyword}ا"
+            }
         }
         val pattern = Regex("(?<![\\p{L}\\p{N}])${Regex.escape(keyword)}(?![\\p{L}\\p{N}])")
         return pattern.containsMatchIn(text)
