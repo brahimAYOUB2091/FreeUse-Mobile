@@ -152,7 +152,11 @@ class RuleBasedIntentParser : IntentParser {
                     token = token.drop(2)
                     changed = true
                 }
-                token.first() in listOf('و', 'ف', 'ب', 'ك', 'ل') && token.length > 3 -> {
+                token.startsWith("بال") && token.length > 4 -> {
+                    token = token.drop(1)
+                    changed = true
+                }
+                token.first() in listOf('و', 'ف', 'ك', 'ل') && token.length > 3 -> {
                     token = token.drop(1)
                     changed = true
                 }
