@@ -71,3 +71,12 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 - Added positive tests for allowed leading verbs after polite prefixes.
 - CI status for this commit: pending until the new GitHub Actions run completes.
 - PR #1 remains open and must not be merged without explicit approval.
+
+
+## CI follow-up — leading-verb parser corrections
+
+- Inspected failed Android CI run `51646330188`: 37 tests ran and 3 failed in both debug/release unit-test tasks.
+- `Don't send the email` was split at the apostrophe before negation detection; added explicit recognition for straight and curly apostrophe forms and `dont`.
+- Arabic mixed-intent request «أنشئ تقريراً وأرسله بالبريد» did not recognize the orthographic tanween-alif form «تقريراً» as the keyword «تقرير»; Arabic whole-token matching now accepts the optional trailing alif after the normalized keyword.
+- Corrected the orchestrator test expectation for `Pay 500 dollars` to `UNKNOWN_INTENT`: it starts with no allowed verb and is not a recognized negation.
+- These changes are queued for CI validation; do not treat them as passing until a new run completes.
