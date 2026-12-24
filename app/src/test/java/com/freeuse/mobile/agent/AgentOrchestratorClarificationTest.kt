@@ -8,7 +8,7 @@ import org.junit.Test
 class AgentOrchestratorClarificationTest {
     @Test
     fun unknownRequestDoesNotCallPlannerOrCreatePlan() = runBlocking {
-        assertNeedsClarificationWithoutPlanning("Pay 500 dollars", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+        assertNeedsClarificationWithoutPlanning("Pay 500 dollars", ClarificationReason.UNKNOWN_INTENT)
     }
 
     @Test
