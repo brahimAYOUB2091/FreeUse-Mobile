@@ -80,3 +80,12 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 - Arabic mixed-intent request «أنشئ تقريراً وأرسله بالبريد» did not recognize the orthographic tanween-alif form «تقريراً» as the keyword «تقرير»; Arabic whole-token matching now accepts the optional trailing alif after the normalized keyword.
 - Corrected the orchestrator test expectation for `Pay 500 dollars` to `UNKNOWN_INTENT`: it starts with no allowed verb and is not a recognized negation.
 - These changes are queued for CI validation; do not treat them as passing until a new run completes.
+
+
+## CI confirmation — 2026-12-24
+
+- Verified GitHub Actions run `51647025426` for head commit `07a628d32e2e133b85f979dda48525cd54cd5194`.
+- Result: `completed / success`.
+- The screenshot confirms both Android CI checks passed: `pull_request` and `push`; CodeRabbit review was skipped.
+- PR #1 remains open, targeting `docs/engineering-foundation`; it is not merged.
+- No merge was performed.
