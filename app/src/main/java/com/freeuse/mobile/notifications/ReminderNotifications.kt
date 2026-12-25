@@ -51,7 +51,7 @@ object ReminderNotifications {
         return true
     }
 
-    fun show(context: Context, reminder: ReminderEntity) {
+    fun show(context: Context, reminder: ReminderEntity, late: Boolean = false) {
         ensureChannel(context)
         val openIntent = Intent(context, MainActivity::class.java)
             .setData(Uri.parse("freeuse://reminder/open/${reminder.id}"))
@@ -61,10 +61,20 @@ object ReminderNotifications {
             openIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val title = if (late) {
+            context.getString(R.string.reminder_notification_late_title, reminder.title)
+        } else {
+            reminder.title
+        }
+        val text = if (late) {
+            context.getString(R.string.reminder_notification_late_text, reminder.localDateTime)
+        } else {
+            context.getString(R.string.reminder_notification_text, reminder.localDateTime)
+        }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle(reminder.title)
-            .setContentText(context.getString(R.string.reminder_notification_text, reminder.localDateTime))
+            .setContentTitle(title)
+            .setContentText(text)
             .setContentIntent(contentIntent)
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
