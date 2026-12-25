@@ -63,4 +63,26 @@ class ReminderOverdueReconcilerTest {
         assertEquals(emptyList<String>(), result.overdueReminderIds)
         assertEquals(emptyList<String>(), cancelled)
     }
+    @Test
+    fun reminderExactlyAtGraceCutoffIsNotLoadedAsExpired() = runBlocking {
+        val now = 50_000_000L
+        val cutoff = now - ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
+        val reminders = listOf(
+            reminder("at-cutoff", cutoff),
+            reminder("one-ms-older", cutoff - 1L)
+        )
+        val cancelled = mutableListOf<String>()
+        val reconciler = ReminderOverdueReconciler(
+            loadExpiredScheduled = { value -> reminders.filter { it.triggerInstantEpochMillis < value } },
+            markOverdue = { id, _, suppliedCutoff, _ -> id == "one-ms-older" && suppliedCutoff == cutoff },
+            cancelAlarm = { cancelled += it }
+        )
+
+        val result = reconciler.reconcile(now)
+
+        assertEquals(1, result.examinedCount)
+        assertEquals(listOf("one-ms-older"), result.overdueReminderIds)
+        assertEquals(listOf("one-ms-older"), cancelled)
+    }
+
 }
