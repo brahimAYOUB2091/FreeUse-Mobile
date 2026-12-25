@@ -38,6 +38,7 @@ import com.freeuse.mobile.agent.PlanningResult
 import com.freeuse.mobile.data.ReminderEntity
 import com.freeuse.mobile.data.TaskEntity
 import com.freeuse.mobile.domain.ReminderStatus
+import com.freeuse.mobile.notifications.ReminderNotifications
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -66,7 +67,9 @@ fun TaskScreen(viewModel: TaskViewModel) {
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted) viewModel.onNotificationPermissionDenied()
+        if (!granted || !ReminderNotifications.canPost(context)) {
+            viewModel.onNotificationPermissionDenied()
+        }
     }
 
     val zoneLabel = remember(deviceZoneId) {
@@ -196,6 +199,8 @@ fun TaskScreen(viewModel: TaskViewModel) {
                         ) {
                             hasRequestedNotificationPermission = true
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else if (!ReminderNotifications.canPost(context)) {
+                            viewModel.onNotificationPermissionDenied()
                         }
                     },
                     enabled = reminderTitle.isNotBlank(),
