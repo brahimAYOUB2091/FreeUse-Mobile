@@ -278,3 +278,16 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Parsed the APK v2 signing block and extracted the signer certificate. Certificate SHA-256: run `51752532220` = `157C168BD6987775584AC42DA10331ABEE4BBC20F76ADC75ABACBFA896B4F3DC`; run `51752511014` = `658201ADFD343BCF7E2CAC320F218428A915A5EC4D1E1D033D00E87D8D00F813`. The signing certificates differ.
 - Consequence: installing an APK from one run over an APK from the other may fail with a signature mismatch. A stable debug keystore remains an optional follow-up requiring explicit user approval; no key/secret was created or configured.
 - Phase 4A branch remains unmerged; no PR has been opened. Do not merge without explicit approval. User device testing is still required before Phase 4B.
+
+
+## Device screenshots and joint review gate — 2026-12-25
+
+- Added `docs/reviews/CHATGPT_PHASE4A_DEVICE_TEST_REVIEW.md` for Claude's independent review.
+- User's natural-language request "ذكرني على الساعة العاشرة صباحا بموعد استلام الطرد" was classified as `personal.reminder.create`, R2, approval not required. The UI explicitly says execution is disabled until a real capability executor is connected.
+- The request appears as a `CREATED` task, while Saved reminders remains 0. This evidences intent planning/task creation, not a saved reminder or AlarmManager failure.
+- The reminder form showed an empty title, disabled Save button, and default date/time `2026-12-25 · 09:26`, while the device status bar showed approximately 09:30–09:33. The default selection was already in the past; review future-default initialization and past-time UX.
+- Android Region setting is Algeria, but Android Date & time shows automatic time zone enabled and `Central European Standard Time`, GMT+01:00. App's `Central European Time` label matches that system setting. Exact IANA ID has not yet been captured; Region=Algeria does not establish `Africa/Algiers`.
+- Proposed behavior for review: recognized natural-language reminder populates a draft in the reminder form; user verifies title/date/time/IANA zone and presses Save. This remains a proposal pending Claude and user agreement.
+- Screenshots do not evidence successful Room save, alarm scheduling, permission result, notification delivery, cancellation, or restart/reboot recovery.
+- User explicitly requires both ChatGPT and Claude to review before development proceeds. Do not start Phase 4B or merge Phase 4A until joint review and user approval.
+- No application source code changed; no Phase 4A PR opened; no merge performed.
