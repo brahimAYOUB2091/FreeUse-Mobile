@@ -29,6 +29,12 @@ interface ReminderDao {
     suspend fun updateStatus(id: String, status: ReminderStatus, updatedAt: Long)
 
     @Query(
+        "UPDATE reminders SET status = 'CANCELLED', updatedAtEpochMillis = :updatedAtEpochMillis " +
+            "WHERE id = :id AND status = 'SCHEDULED'"
+    )
+    suspend fun cancelIfScheduled(id: String, updatedAtEpochMillis: Long): Int
+
+    @Query(
         "UPDATE reminders SET status = 'FIRED', updatedAtEpochMillis = :nowEpochMillis " +
             "WHERE id = :id AND status = 'SCHEDULED' " +
             "AND triggerInstantEpochMillis = :expectedTriggerEpochMillis"
