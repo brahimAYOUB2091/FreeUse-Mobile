@@ -13,8 +13,8 @@ import com.freeuse.mobile.data.TaskEntity
 import com.freeuse.mobile.data.TaskRepository
 import com.freeuse.mobile.domain.TaskStatus
 import com.freeuse.mobile.notifications.ReminderAlarmScheduler
-import com.freeuse.mobile.notifications.ReminderFireCoordinator
 import com.freeuse.mobile.notifications.ReminderRescheduler
+import com.freeuse.mobile.notifications.ReminderOverdueReconciler
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +63,11 @@ class TaskViewModel(
     private val rescheduler = ReminderRescheduler(
         loadFutureScheduled = reminderRepository::findFutureScheduled,
         schedule = reminderAlarmScheduler::schedule
+    )
+    private val overdueReconciler = ReminderOverdueReconciler(
+        loadExpiredScheduled = reminderRepository::findExpiredScheduled,
+        markOverdue = reminderRepository::markOverdueIfScheduled,
+        cancelAlarm = reminderAlarmScheduler::cancel
     )
 
     fun markCompleted(taskId: String) {
@@ -119,17 +124,7 @@ class TaskViewModel(
     fun onAppOpened(nowEpochMillis: Long = System.currentTimeMillis()) {
         _deviceZoneId.value = ZoneId.systemDefault().id
         viewModelScope.launch {
-            val cutoff = nowEpochMillis - ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
-            val expired = reminderRepository.findExpiredScheduled(cutoff)
-            expired.forEach { reminder ->
-                val changed = reminderRepository.markOverdueIfScheduled(
-                    reminder.id,
-                    reminder.triggerInstantEpochMillis,
-                    cutoff,
-                    nowEpochMillis
-                )
-                if (changed) reminderAlarmScheduler.cancel(reminder.id)
-            }
+            overdueReconciler.reconcile(nowEpochMillis)
             val summary = rescheduler.rescheduleFuture(nowEpochMillis)
             if (summary.failedReminderIds.isNotEmpty()) {
                 _reminderMessage.value = ReminderMessage.RESCHEDULE_FAILED
