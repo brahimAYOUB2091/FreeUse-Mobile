@@ -187,3 +187,15 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Uploading the approval review and this notes update creates newer commits and triggers fresh CI. PR creation is gated on successful CI for the final branch head, not merely the earlier run.
 - Phase 4A is intentionally not started until the user confirms Phase 3 has been merged into `docs/engineering-foundation`. Phase 4A scope: create reminder from UI (date/time picker, device zone), persist it, schedule local notification, and handle notification permission. Phase 4B remains out of scope.
 - No PR has been opened yet; no merge was performed.
+
+
+## Phase 3 PR and independent assessment of Claude's Phase 4A plan (2026-12-25)
+
+- Opened PR #3 from `feat/phase-3-reminder-foundation` to `docs/engineering-foundation`: https://github.com/brahimAYOUB2091/FreeUse-Mobile/pull/3. It is open and unmerged.
+- Latest pre-PR CI on head `a7a863309c5f8eec5153e47fbd77fe9cecaa32c7` completed successfully: `Test and build` and `Upload debug APK` both passed (run `51739163874`).
+- GitHub reports the PR mergeable and clean; 15 changed files are confined to Phase 3 reminder foundation, review, architecture, and notes.
+- Independent assessment of `CLAUDE_PHASE4A_PLAN.md`: agree with the staged scope and with deferring boot rescheduling/overdue/zone picker/lead-time to 4B. Keep timezone captured and stored at reminder creation; reject past times; persist before scheduling; cancel alarm when cancelled; receiver must re-read Room and verify SCHEDULED plus matching trigger before notifying; use immutable, non-exported PendingIntent/receiver; notification denial must not delete the saved reminder.
+- Important implementation guardrails for 4A: use a stable unique PendingIntent identity per reminder; make save/schedule failure states explicit and recoverable; create the notification channel; schedule only after Room commit; do not treat AlarmManager scheduling as proof that a notification was delivered. Document that reboot/force-stop can leave the alarm unscheduled until a later phase/app launch.
+- On Android 13+, ask for POST_NOTIFICATIONS in context. If denied, retain the reminder and show a clear delivery-blocked warning; avoid repeatedly prompting on every save.
+- Signing: agree with Claude's proposal to compare the signing certificate fingerprints of two CI APKs first. Do not add a debug keystore to this public repository. If fingerprints differ and in-place upgrade testing is required, prefer a GitHub Actions secret-backed keystore with tightly scoped workflow access; fork PR workflows must not receive secrets. Do not create or upload a key without Brahim's explicit approval.
+- Phase 4A has not started. It must begin on a new branch only after Brahim confirms PR #3 was merged into `docs/engineering-foundation`.
