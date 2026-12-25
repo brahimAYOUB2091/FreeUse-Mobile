@@ -31,4 +31,10 @@
     <string name="reminder_channel_name">التذكيرات</string>
     <string name="reminder_channel_description">إشعارات التذكيرات التي تنشئها في FreeUse.</string>
     <string name="reminder_notification_text">الموعد: %1$s</string>
+    <string name="background_activity_notice">تقيّد بعض الهواتف نشاط التطبيقات في الخلفية، وقد لا تصل التذكيرات في موعدها إذا كان هذا النشاط مقيّداً. لا يستطيع FreeUse معرفة هذا الإعداد الخاص بجهازك أو ضمان وصول الإشعار.</string>
+    <string name="open_app_settings">إعدادات التطبيق</string>
+    <string name="dismiss_background_notice">إخفاء</string>
+    <string name="background_settings_unavailable">تعذر فتح إعدادات التطبيق على هذا الجهاز.</string>
+    <string name="reminder_notification_late_title">تذكير متأخر: %1$s</string>
+    <string name="reminder_notification_late_text">كان موعد هذا التذكير %1$s.</string>
 </resources>
