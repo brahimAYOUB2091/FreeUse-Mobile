@@ -3,9 +3,14 @@ package com.freeuse.mobile.ui
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -55,42 +61,52 @@ fun TaskScreen(viewModel: TaskViewModel) {
     val reminderMessage by viewModel.reminderMessage.collectAsState()
     val deviceZoneId by viewModel.deviceZoneId.collectAsState()
 
-    var taskTitle by remember { mutableStateOf("") }
-    var reminderTitle by remember { mutableStateOf("") }
+    var taskTitle by rememberSaveable { mutableStateOf("") }
+    var reminderTitle by rememberSaveable { mutableStateOf("") }
     val initialDateTime = remember {
         LocalDateTime.now().plusMinutes(5).withSecond(0).withNano(0)
     }
-    var selectedDate by remember { mutableStateOf(initialDateTime.toLocalDate()) }
-    var selectedTime by remember { mutableStateOf(initialDateTime.toLocalTime()) }
-    var hasRequestedNotificationPermission by remember { mutableStateOf(false) }
+    var selectedDateText by rememberSaveable { mutableStateOf(initialDateTime.toLocalDate().toString()) }
+    var selectedTimeText by rememberSaveable { mutableStateOf(initialDateTime.toLocalTime().toString()) }
+    var hasRequestedNotificationPermission by rememberSaveable { mutableStateOf(false) }
 
-    var pendingReminderTitle by remember { mutableStateOf<String?>(null) }
-    var pendingReminderDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
-    var pendingReminderZoneId by remember { mutableStateOf<String?>(null) }
+    // Strings are Bundle-saveable and survive Activity/process recreation while permission UI is open.
+    var pendingReminderTitle by rememberSaveable { mutableStateOf("") }
+    var pendingReminderDateTime by rememberSaveable { mutableStateOf("") }
+    var pendingReminderZoneId by rememberSaveable { mutableStateOf("") }
+
+    val selectedDate = remember(selectedDateText) { LocalDate.parse(selectedDateText) }
+    val selectedTime = remember(selectedTimeText) { LocalTime.parse(selectedTimeText) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        val title = pendingReminderTitle
-        val dateTime = pendingReminderDateTime
-        val zoneId = pendingReminderZoneId
-        if (title != null && dateTime != null && zoneId != null) {
+        val dateTime = runCatching { LocalDateTime.parse(pendingReminderDateTime) }.getOrNull()
+        if (pendingReminderTitle.isNotBlank() && dateTime != null && pendingReminderZoneId.isNotBlank()) {
             viewModel.createReminder(
-                title = title,
+                title = pendingReminderTitle,
                 localDateTime = dateTime,
-                reminderZoneId = zoneId,
-                notificationsAllowed = granted && ReminderNotifications.canPost(context)
+                reminderZoneId = pendingReminderZoneId,
+                notificationsAllowed = granted && ReminderNotifications.canPost(context),
+                onSaved = { reminderTitle = "" }
             )
-            pendingReminderTitle = null
-            pendingReminderDateTime = null
-            pendingReminderZoneId = null
         }
+        pendingReminderTitle = ""
+        pendingReminderDateTime = ""
+        pendingReminderZoneId = ""
     }
 
     val zoneLabel = remember(deviceZoneId) {
         runCatching {
             ZoneId.of(deviceZoneId).getDisplayName(TextStyle.FULL, Locale.getDefault())
         }.getOrDefault(deviceZoneId)
+    }
+
+    val preferences = remember(context) {
+        context.getSharedPreferences(BACKGROUND_NOTICE_PREFERENCES, android.content.Context.MODE_PRIVATE)
+    }
+    var backgroundNoticeDismissed by remember {
+        mutableStateOf(preferences.getBoolean(BACKGROUND_NOTICE_DISMISSED, false))
     }
 
     MaterialTheme {
@@ -149,6 +165,51 @@ fun TaskScreen(viewModel: TaskViewModel) {
                     null -> Unit
                 }
 
+                if (!backgroundNoticeDismissed) {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.background_activity_notice),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    try {
+                                        val settingsIntent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.parse("package:" + context.packageName)
+                                        )
+                                        context.startActivity(settingsIntent)
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.background_settings_unavailable,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } catch (_: SecurityException) {
+                                        Toast.makeText(
+                                            context,
+                                            R.string.background_settings_unavailable,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }) {
+                                    Text(stringResource(R.string.open_app_settings))
+                                }
+                                Button(onClick = {
+                                    preferences.edit().putBoolean(BACKGROUND_NOTICE_DISMISSED, true).apply()
+                                    backgroundNoticeDismissed = true
+                                }) {
+                                    Text(stringResource(R.string.dismiss_background_notice))
+                                }
+                            }
+                        }
+                    }
+                }
+
                 Text(stringResource(R.string.reminder_section), style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(
                     value = reminderTitle,
@@ -163,7 +224,7 @@ fun TaskScreen(viewModel: TaskViewModel) {
                             DatePickerDialog(
                                 context,
                                 { _, year, month, day ->
-                                    selectedDate = LocalDate.of(year, month + 1, day)
+                                    selectedDateText = LocalDate.of(year, month + 1, day).toString()
                                 },
                                 selectedDate.year,
                                 selectedDate.monthValue - 1,
@@ -179,7 +240,7 @@ fun TaskScreen(viewModel: TaskViewModel) {
                         onClick = {
                             TimePickerDialog(
                                 context,
-                                { _, hour, minute -> selectedTime = LocalTime.of(hour, minute) },
+                                { _, hour, minute -> selectedTimeText = LocalTime.of(hour, minute).toString() },
                                 selectedTime.hour,
                                 selectedTime.minute,
                                 DateFormat.is24HourFormat(context)
@@ -208,7 +269,7 @@ fun TaskScreen(viewModel: TaskViewModel) {
 
                         if (permissionMissing && !hasRequestedNotificationPermission) {
                             pendingReminderTitle = reminderTitle
-                            pendingReminderDateTime = requestedDateTime
+                            pendingReminderDateTime = requestedDateTime.toString()
                             pendingReminderZoneId = deviceZoneId
                             hasRequestedNotificationPermission = true
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -217,10 +278,10 @@ fun TaskScreen(viewModel: TaskViewModel) {
                                 title = reminderTitle,
                                 localDateTime = requestedDateTime,
                                 reminderZoneId = deviceZoneId,
-                                notificationsAllowed = ReminderNotifications.canPost(context)
+                                notificationsAllowed = ReminderNotifications.canPost(context),
+                                onSaved = { reminderTitle = "" }
                             )
                         }
-                        reminderTitle = ""
                     },
                     enabled = reminderTitle.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
@@ -235,7 +296,12 @@ fun TaskScreen(viewModel: TaskViewModel) {
                         ReminderMessage.RESCHEDULE_FAILED -> stringResource(R.string.reminder_message_reschedule_failed)
                         ReminderMessage.NOTIFICATIONS_DISABLED -> stringResource(R.string.reminder_message_notifications_disabled)
                     }
-                    Text(messageText, color = MaterialTheme.colorScheme.error)
+                    val messageColor = if (message == ReminderMessage.SAVED) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    }
+                    Text(messageText, color = messageColor)
                 }
 
                 Text(
@@ -304,3 +370,6 @@ private fun TaskRow(task: TaskEntity, onComplete: () -> Unit, onDelete: () -> Un
         }
     }
 }
+
+private const val BACKGROUND_NOTICE_PREFERENCES = "freeuse_ui_preferences"
+private const val BACKGROUND_NOTICE_DISMISSED = "background_activity_notice_dismissed"
