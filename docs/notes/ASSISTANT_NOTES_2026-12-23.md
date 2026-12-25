@@ -122,3 +122,17 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Follow-up source inspection caught and corrected an over-escaped Kotlin Unicode-boundary regex before CI; the final regex uses Kotlin string escapes for Java regex Unicode character classes.
 - Final implementation commit for this agreement: `52883dcd2a6267bc3c67fc3c29a7f9e875219887`.
 - CI for this exact commit: not yet reported by GitHub at the time of this note update.
+
+
+## Claude patch — Kotlin compile failure and safety marker coverage (2026-12-25)
+
+- Inspected Android CI run 51733817396 for the PR head: Gradle failed during Kotlin compilation before unit tests because `RuleBasedIntentParser.kt:64` referenced the deleted `isNegatedOpening` function.
+- Applied Claude's patch on the existing PR branch:
+  - Removed the stale `isNegatedOpening` invocation; whole-request negation detection remains the single guard.
+  - Added English negation markers `can't` and `cannot`.
+  - Normalized the curly apostrophe `’` to the straight apostrophe before matching negation.
+  - Added Arabic conjunction-attached negation forms: `ولا`, `فلا`, `ولن`, `فلن`, `ولم`, `فلم`.
+  - Added recognition of the attached Arabic sequence token `وثم`.
+- Added dedicated tests for curly-apostrophe `don’t`, `can't`, `cannot`, Arabic `ولا`, and Arabic `وثم`.
+- CI run 51733817396 failed at Kotlin compilation; no unit tests ran. A new CI run is required for this patch and must complete before reporting validation.
+- PR #1 remains open and unmerged. No changes to `main`.
