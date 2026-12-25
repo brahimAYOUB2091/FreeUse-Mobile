@@ -64,11 +64,26 @@ fun TaskScreen(viewModel: TaskViewModel) {
     var selectedTime by remember { mutableStateOf(initialDateTime.toLocalTime()) }
     var hasRequestedNotificationPermission by remember { mutableStateOf(false) }
 
+    var pendingReminderTitle by remember { mutableStateOf<String?>(null) }
+    var pendingReminderDateTime by remember { mutableStateOf<LocalDateTime?>(null) }
+    var pendingReminderZoneId by remember { mutableStateOf<String?>(null) }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (!granted || !ReminderNotifications.canPost(context)) {
-            viewModel.onNotificationPermissionDenied()
+        val title = pendingReminderTitle
+        val dateTime = pendingReminderDateTime
+        val zoneId = pendingReminderZoneId
+        if (title != null && dateTime != null && zoneId != null) {
+            viewModel.createReminder(
+                title = title,
+                localDateTime = dateTime,
+                reminderZoneId = zoneId,
+                notificationsAllowed = granted && ReminderNotifications.canPost(context)
+            )
+            pendingReminderTitle = null
+            pendingReminderDateTime = null
+            pendingReminderZoneId = null
         }
     }
 
@@ -183,25 +198,29 @@ fun TaskScreen(viewModel: TaskViewModel) {
                 )
                 Button(
                     onClick = {
-                        viewModel.createReminder(
-                            reminderTitle,
-                            LocalDateTime.of(selectedDate, selectedTime),
-                            deviceZoneId
-                        )
-                        reminderTitle = ""
-                        if (
+                        val requestedDateTime = LocalDateTime.of(selectedDate, selectedTime)
+                        val permissionMissing =
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !hasRequestedNotificationPermission &&
                             ContextCompat.checkSelfPermission(
                                 context,
                                 Manifest.permission.POST_NOTIFICATIONS
                             ) != PackageManager.PERMISSION_GRANTED
-                        ) {
+
+                        if (permissionMissing && !hasRequestedNotificationPermission) {
+                            pendingReminderTitle = reminderTitle
+                            pendingReminderDateTime = requestedDateTime
+                            pendingReminderZoneId = deviceZoneId
                             hasRequestedNotificationPermission = true
                             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else if (!ReminderNotifications.canPost(context)) {
-                            viewModel.onNotificationPermissionDenied()
+                        } else {
+                            viewModel.createReminder(
+                                title = reminderTitle,
+                                localDateTime = requestedDateTime,
+                                reminderZoneId = deviceZoneId,
+                                notificationsAllowed = ReminderNotifications.canPost(context)
+                            )
                         }
+                        reminderTitle = ""
                     },
                     enabled = reminderTitle.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
