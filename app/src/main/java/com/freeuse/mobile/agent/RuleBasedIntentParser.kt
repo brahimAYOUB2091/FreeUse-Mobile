@@ -61,10 +61,6 @@ class RuleBasedIntentParser : IntentParser {
             .firstOrNull { it.isNotBlank() }
             ?: return clarification(original, ClarificationReason.UNKNOWN_INTENT)
 
-        if (isNegatedOpening(command, firstToken)) {
-            return clarification(original, ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
-        }
-
         val rule = rules.singleOrNull { firstToken in it.leadingVerbs }
             ?: return clarification(original, ClarificationReason.UNKNOWN_INTENT)
 
@@ -132,17 +128,17 @@ class RuleBasedIntentParser : IntentParser {
 
     private fun containsNegation(command: String): Boolean {
         val englishNegation = Regex(
-            "(?<![\\p{L}\\p{N}])(?:not|don't|dont|never|no)(?![\\p{L}\\p{N}])"
+            "(?<![\\p{L}\\p{N}])(?:not|don't|dont|can't|cannot|never|no)(?![\\p{L}\\p{N}])"
         )
         if (englishNegation.containsMatchIn(command)) return true
 
-        val arabicNegations = setOf("لا", "لن", "لم")
+        val arabicNegations = setOf("لا", "لن", "لم", "ولا", "فلا", "ولن", "فلن", "ولم", "فلم")
         return arabicTokens(command).any { it in arabicNegations }
     }
 
     private fun containsSequenceMarker(command: String): Boolean {
         val englishThen = Regex("(?<![\\p{L}\\p{N}])then(?![\\p{L}\\p{N}])")
-        return englishThen.containsMatchIn(command) || "ثم" in arabicTokens(command)
+        return englishThen.containsMatchIn(command) || arabicTokens(command).any { it == "ثم" || it == "وثم" }
     }
 
     private fun containsKeyword(text: String, keyword: String): Boolean {
@@ -170,6 +166,7 @@ class RuleBasedIntentParser : IntentParser {
 
     private fun normalize(value: String): String =
         value.lowercase()
+            .replace('’', '\'')
             .replace(Regex("[\\u064B-\\u065F\\u0670]"), "")
             .replace(Regex("[أإآٱ]"), "ا")
             .replace('ى', 'ي')
