@@ -86,7 +86,7 @@ class ReminderFireCoordinatorTest {
     fun moreThanFifteenMinutesLateIsMarkedOverdueAndNotifiedOnce() = runBlocking {
         var status = ReminderStatus.SCHEDULED
         val lateFlags = mutableListOf<Boolean>()
-        val coordinator = coordinator({ status }, { status = it }) { lateFlags += it }
+        val coordinator = coordinator({ status }, { status = it }) { late -> lateFlags += late }
 
         val result = coordinator.fire(
             "reminder-1",
@@ -102,7 +102,7 @@ class ReminderFireCoordinatorTest {
     @Test
     fun blockedNotificationsDoNotChangeScheduledStatus() = runBlocking {
         var status = ReminderStatus.SCHEDULED
-        val coordinator = coordinator({ status }, { status = it }, allowed = { false }) {}
+        val coordinator = coordinator({ status }, { status = it }, allowed = { false }) { _ -> Unit }
 
         val result = coordinator.fire("reminder-1", 5_000L, 5_100L)
 
@@ -144,7 +144,7 @@ class ReminderFireCoordinatorTest {
     fun appOpenWinningConditionalTransitionPreventsReceiverNotification() = runBlocking {
         var status = ReminderStatus.OVERDUE
         var notificationCount = 0
-        val coordinator = coordinator({ status }, { status = it }) { notificationCount++ }
+        val coordinator = coordinator({ status }, { status = it }) { _ -> notificationCount++ }
 
         val result = coordinator.fire(
             "reminder-1",
