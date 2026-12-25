@@ -54,7 +54,7 @@ class ReminderFireCoordinatorTest {
     fun duplicateBroadcastCanNotifyOnlyOnce() = runBlocking {
         var status = ReminderStatus.SCHEDULED
         var notificationCount = 0
-        val coordinator = coordinator({ status }, { status = it }) { notificationCount++ }
+        val coordinator = coordinator({ status }, { status = it }) { _ -> notificationCount++ }
 
         val first = coordinator.fire("reminder-1", 5_000L, 5_100L)
         val duplicate = coordinator.fire("reminder-1", 5_000L, 5_200L)
@@ -69,7 +69,7 @@ class ReminderFireCoordinatorTest {
     fun exactlyFifteenMinutesLateIsStillNormalNotification() = runBlocking {
         var status = ReminderStatus.SCHEDULED
         val lateFlags = mutableListOf<Boolean>()
-        val coordinator = coordinator({ status }, { status = it }) { lateFlags += it }
+        val coordinator = coordinator({ status }, { status = it }) { late -> lateFlags += late }
 
         val result = coordinator.fire(
             "reminder-1",
@@ -161,7 +161,7 @@ class ReminderFireCoordinatorTest {
     fun staleTriggerCannotFireUpdatedReminder() = runBlocking {
         var status = ReminderStatus.SCHEDULED
         var notifications = 0
-        val coordinator = coordinator({ status }, { status = it }) { notifications++ }
+        val coordinator = coordinator({ status }, { status = it }) { _ -> notifications++ }
 
         val result = coordinator.fire("reminder-1", 4_999L, 5_100L)
 
