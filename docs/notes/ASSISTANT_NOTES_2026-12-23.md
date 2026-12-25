@@ -305,3 +305,19 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Natural-language reminder-to-draft integration remains a separate later decision; current plan-only behavior does not prove AlarmManager failure.
 - Created `docs/reviews/CHATGPT_RESPONSE_TO_CLAUDE_DEVICE_TEST_LOG.md` for Claude to review.
 - No application source changed; no PR opened; no merge; Phase 4B remains blocked pending joint review and user's approval.
+
+
+## Phase 4A.1 implementation — direct Brahim assignment (2026-12-25)
+
+- Read the three required Claude documents on `feat/phase-4a-reminder-scheduling`: `CLAUDE_TASK_4A1_CHATGPT.md`, `CLAUDE_4A1_FINAL_2026-12-25.md`, and `CLAUDE_DECISIONS_4A1_2026-12-25.md`.
+- Implemented only the explicitly assigned Phase 4A.1 scope and the user-requested background-activity notice. No parser changes, risk-tier changes, reboot work, Gradle Wrapper, Room migration, or Phase 4B work.
+- Added DAO/repository conditional transitions for `SCHEDULED -> FIRED`, `SCHEDULED -> OVERDUE`, and `FIRED -> OVERDUE`, plus strict expired-reminder lookup using `triggerInstantEpochMillis < now - 15 minutes`.
+- Receiver classifies delays of 15 minutes or less as normal and delays greater than 15 minutes as overdue with one late-labelled notification. Notification-blocked reminders remain SCHEDULED; app-open reconciliation silently marks reminders older than 15 minutes OVERDUE and cancels their alarms.
+- Added atomic race protection: app-open cancels only when its conditional status update succeeds; receiver notification only follows a successful conditional claim. Duplicate/stale broadcasts cannot re-claim terminal reminders.
+- On `SecurityException` from notification posting after a normal FIRED claim, the row is conditionally changed to OVERDUE. A late notification failure remains OVERDUE. No reminder title is written to logs.
+- Receiver uses applicationContext, an 8-second timeout, and always calls `goAsync().finish()` in `finally`.
+- Added tests for duplicate broadcasts, exact 15-minute boundary, >15-minute late notification, notification permission blocked, SecurityException on normal/late paths, receiver/app-open race, stale triggers, strict app-open cutoff, and conditional alarm cancellation.
+- Fixed UI feedback color for successful save, clears reminder title only after Room persistence succeeds, and saves date/time/title/pending permission draft as primitive saveable strings across Activity recreation.
+- Added Arabic/English dismissible background-activity notice. Its action opens Android app details settings; dismissal persists in app-private SharedPreferences. No permissions or OEM-specific detection were added, and the text explicitly avoids promising delivery.
+- Updated `docs/architecture/PHASE_4A_LOCAL_REMINDERS.md`.
+- CI must complete successfully for the final branch head before reporting validation. No PR was opened and no merge was performed. Work was performed under Brahim's explicit direct assignment.
