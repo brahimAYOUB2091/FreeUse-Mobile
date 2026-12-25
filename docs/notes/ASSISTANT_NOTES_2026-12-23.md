@@ -105,3 +105,15 @@ Code inspection of the current PR head (`e9b4fffea62b2f70a888a4e462e3a830f98a998
 - The parser produces a `NeedsClarification` question, but the current screen behavior only displays it; a complete answer-and-replan interaction has not been verified.
 
 Recommendation: do not merge PR #1 yet. Implement these three conditions as explicit acceptance criteria with unit/UI tests, then rerun CI. No source code was changed in this assessment; PR #1 remains open and unmerged.
+
+
+## Claude agreement — global negation and sequence guards (2026-12-25)
+
+Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criteria:
+
+1. After the explicit-reminder exception, any whole-word occurrence of English negation markers `not`, `don't`, `dont`, `never`, `no`, or Arabic `لا`, `لن`, `لم` returns `UNSAFE_OR_UNSUPPORTED_ACTION`.
+2. After the explicit-reminder exception, `then` or «ثم» returns `AMBIGUOUS_INTENT`.
+3. Explicit reminder prefixes are checked first; negation/sequence inside the reminder text remains reminder content.
+4. Added one test for each of the six phrases in Claude's table.
+5. Clarification-response/replanning UI is deferred to a separate issue; conjunction compound requests such as «أنشئ ملفاً واحذفه» remain a documented limitation for this phase.
+6. PR #1 remains open and unmerged. CI must validate the new source/test commit before any merge decision.
