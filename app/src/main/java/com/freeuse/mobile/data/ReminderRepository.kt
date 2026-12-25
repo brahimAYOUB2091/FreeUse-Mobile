@@ -47,12 +47,8 @@ class ReminderRepository(private val dao: ReminderDao) {
     suspend fun findFutureScheduled(nowEpochMillis: Long): List<ReminderEntity> =
         dao.findFutureScheduled(nowEpochMillis)
 
-    suspend fun cancel(id: String): Boolean {
-        val existing = dao.findById(id) ?: return false
-        if (existing.status != ReminderStatus.SCHEDULED) return false
-        dao.updateStatus(id, ReminderStatus.CANCELLED, System.currentTimeMillis())
-        return true
-    }
+    suspend fun cancel(id: String): Boolean =
+        dao.cancelIfScheduled(id, System.currentTimeMillis()) > 0
 
     suspend fun markFired(id: String, expectedTriggerEpochMillis: Long, nowEpochMillis: Long): Boolean =
         dao.markFiredIfScheduled(id, expectedTriggerEpochMillis, nowEpochMillis) > 0
