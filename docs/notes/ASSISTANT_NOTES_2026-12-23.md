@@ -254,3 +254,16 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - No local Gradle build was run in this environment. Android compilation, unit tests, and APK artifact generation remain pending GitHub Actions validation for the latest branch head.
 - Do not claim Phase 4A passes until its latest CI run completes successfully.
 - Do not open or merge a Phase 4A PR until CI and code review are complete. Never merge Phase 4A without Brahim's explicit approval.
+
+## Claude Phase 4A review — fixes 1 and 2 (2026-12-25)
+
+- Reviewed the supplied `CLAUDE_PHASE4A_REVIEW.md`.
+- Verified the failing CI run `51744815882`, job `159963879758`. The decoded compiler output confirms exactly two Kotlin errors in `TaskScreen.kt`: unresolved references to `TaskViewModel.markCompleted` and `TaskViewModel.deleteTask`.
+- Restored both ViewModel methods using the existing `TaskRepository.updateStatus(..., TaskStatus.COMPLETED)` and `TaskRepository.deleteTask(...)` APIs.
+- Checked `app/build.gradle.kts`: `androidx.core:core-ktx:1.15.0` was already declared explicitly. No duplicate dependency was added.
+- Fixed notification-permission sequencing: on Android 13+, the reminder draft is held while the permission dialog is shown; the reminder is saved after the permission result, with the actual permission/channel availability passed into `createReminder`. If the user denies permission, a successfully saved/scheduled reminder reports `NOTIFICATIONS_DISABLED` rather than being overwritten by `SAVED`.
+- Added `ReminderSaveMessageTest` for saved, notifications-disabled, and scheduling-failure message selection.
+- The three other review observations (overdue reminders while notifications are blocked; FIRED-before-notify failure window; title clearing after save failure) are documented as follow-up risks for 4B and are not represented as fixed here.
+- Fix commits: `4c40146dced234681826db80981c63556d6f31ad`, `4ff2c7b52a672b81fc20dfd663cf75ccc200709b`, `eca48f2fe77653ccebcf5b919631e33a10ba4227`.
+- A new CI run must complete successfully for the latest branch head before reporting 4A validation. APK signing-certificate comparison must use two newly successful CI artifacts after the fix; do not compare failed-run artifacts.
+- No Phase 4A PR was opened or merged. `main` remains untouched.
