@@ -64,6 +64,14 @@ class TaskViewModel(
         schedule = reminderAlarmScheduler::schedule
     )
 
+    fun markCompleted(taskId: String) {
+        viewModelScope.launch { repository.updateStatus(taskId, TaskStatus.COMPLETED) }
+    }
+
+    fun deleteTask(taskId: String) {
+        viewModelScope.launch { repository.deleteTask(taskId) }
+    }
+
     fun createTask(title: String) {
         viewModelScope.launch {
             val taskId = repository.createTask(title)
@@ -71,7 +79,12 @@ class TaskViewModel(
         }
     }
 
-    fun createReminder(title: String, localDateTime: LocalDateTime, reminderZoneId: String) {
+    fun createReminder(
+        title: String,
+        localDateTime: LocalDateTime,
+        reminderZoneId: String,
+        notificationsAllowed: Boolean
+    ) {
         viewModelScope.launch {
             try {
                 val reminder = reminderRepository.createReminder(
@@ -79,11 +92,11 @@ class TaskViewModel(
                     localDateTime = localDateTime,
                     reminderZoneId = reminderZoneId
                 )
-                _reminderMessage.value = if (reminderAlarmScheduler.schedule(reminder).isSuccess) {
-                    ReminderMessage.SAVED
-                } else {
-                    ReminderMessage.SCHEDULE_FAILED
-                }
+                val schedulingSucceeded = reminderAlarmScheduler.schedule(reminder).isSuccess
+                _reminderMessage.value = reminderMessageAfterSave(
+                    schedulingSucceeded = schedulingSucceeded,
+                    notificationsAllowed = notificationsAllowed
+                )
             } catch (_: IllegalArgumentException) {
                 _reminderMessage.value = ReminderMessage.INVALID_INPUT
             } catch (_: Exception) {
@@ -110,7 +123,14 @@ class TaskViewModel(
         }
     }
 
-    fun onNotificationPermissionDenied() {
-        _reminderMessage.value = ReminderMessage.NOTIFICATIONS_DISABLED
-    }
 }
+
+internal fun reminderMessageAfterSave(
+    schedulingSucceeded: Boolean,
+    notificationsAllowed: Boolean
+): ReminderMessage = when {
+    !schedulingSucceeded -> ReminderMessage.SCHEDULE_FAILED
+    !notificationsAllowed -> ReminderMessage.NOTIFICATIONS_DISABLED
+    else -> ReminderMessage.SAVED
+}
+
