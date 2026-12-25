@@ -89,3 +89,19 @@ Additional tests cover polite reminders, Arabic prefixes, no false substring mat
 - The screenshot confirms both Android CI checks passed: `pull_request` and `push`; CodeRabbit review was skipped.
 - PR #1 remains open, targeting `docs/engineering-foundation`; it is not merged.
 - No merge was performed.
+
+
+## Assessment of Claude's merge conditions — 2026-12-25
+
+Claude's latest response makes merge acceptance conditional on three safety requirements:
+
+1. Detect negation anywhere in the request, not only at the beginning, and route the request to clarification before any executor binding.
+2. Detect compound requests joined by "then" / «ثم» and route them to clarification before any executor binding.
+3. Provide a later user response path for clarification questions.
+
+Code inspection of the current PR head (`e9b4fffea62b2f70a888a4e462e3a830f98a9987`) shows these are not yet fully implemented:
+- `isNegatedOpening` checks only opening negation forms. It does not scan the entire request.
+- Compound intent handling currently detects some mixed capability keywords, but does not explicitly detect "then" / «ثم» as a sequencing marker.
+- The parser produces a `NeedsClarification` question, but the current screen behavior only displays it; a complete answer-and-replan interaction has not been verified.
+
+Recommendation: do not merge PR #1 yet. Implement these three conditions as explicit acceptance criteria with unit/UI tests, then rerun CI. No source code was changed in this assessment; PR #1 remains open and unmerged.
