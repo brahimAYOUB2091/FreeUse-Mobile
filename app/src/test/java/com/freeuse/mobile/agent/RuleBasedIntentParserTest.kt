@@ -108,6 +108,25 @@ class RuleBasedIntentParserTest {
         assertCapability("Kindly send the email", "communication.send")
     }
 
+    // Claude agreement: global negation and sequencing checks, with explicit reminder exception.
+    @Test fun arabicNegationAtEndRequiresClarification() =
+        assertNeedsClarification("أرسل رسالة لا الآن", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun englishNegationAtEndRequiresClarification() =
+        assertNeedsClarification("send it? no, don't", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun arabicThenSequenceRequiresClarification() =
+        assertNeedsClarification("أنشئ ملفاً ثم احذفه", ClarificationReason.AMBIGUOUS_INTENT)
+
+    @Test fun englishThenSequenceRequiresClarification() =
+        assertNeedsClarification("create a file then delete the old one", ClarificationReason.AMBIGUOUS_INTENT)
+
+    @Test fun explicitReminderWithEnglishNegationRemainsReminder() =
+        assertCapability("Remind me not to call him", "personal.reminder.create")
+
+    @Test fun explicitArabicReminderWithThenAndNegationRemainsReminder() =
+        assertCapability("ذكرني ثم لا تنس الدواء", "personal.reminder.create")
+
     @Test fun rejectsBlankInput() {
         assertThrows(IllegalArgumentException::class.java) { parser.parse("  ") }
     }
