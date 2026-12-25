@@ -31,4 +31,10 @@
     <string name="reminder_channel_name">Reminders</string>
     <string name="reminder_channel_description">Notifications for reminders you create in FreeUse.</string>
     <string name="reminder_notification_text">Scheduled for %1$s</string>
+    <string name="background_activity_notice">Some phones restrict background activity. If background activity is restricted, reminders may not arrive on time. FreeUse cannot detect or guarantee this device-specific setting.</string>
+    <string name="open_app_settings">App settings</string>
+    <string name="dismiss_background_notice">Dismiss</string>
+    <string name="background_settings_unavailable">Unable to open app settings on this device.</string>
+    <string name="reminder_notification_late_title">Overdue reminder: %1$s</string>
+    <string name="reminder_notification_late_text">This reminder was due at %1$s.</string>
 </resources>
