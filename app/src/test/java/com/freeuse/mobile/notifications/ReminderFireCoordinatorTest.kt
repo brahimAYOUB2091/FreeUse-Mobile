@@ -21,21 +21,40 @@ class ReminderFireCoordinatorTest {
         updatedAtEpochMillis = 1L
     )
 
+    private fun coordinator(
+        currentStatus: () -> ReminderStatus,
+        setStatus: (ReminderStatus) -> Unit,
+        allowed: () -> Boolean = { true },
+        notify: (Boolean) -> Unit
+    ) = ReminderFireCoordinator(
+        findReminder = { reminder(currentStatus()) },
+        markFired = { _, expected, _ ->
+            if (currentStatus() == ReminderStatus.SCHEDULED && expected == 5_000L) {
+                setStatus(ReminderStatus.FIRED)
+                true
+            } else false
+        },
+        markOverdue = { _, expected, _, _ ->
+            if (currentStatus() == ReminderStatus.SCHEDULED && expected == 5_000L) {
+                setStatus(ReminderStatus.OVERDUE)
+                true
+            } else false
+        },
+        markOverdueAfterNotifyFailure = { _, _ ->
+            if (currentStatus() == ReminderStatus.FIRED) {
+                setStatus(ReminderStatus.OVERDUE)
+                true
+            } else false
+        },
+        notificationsAllowed = allowed,
+        notify = { _, late -> notify(late) }
+    )
+
     @Test
     fun duplicateBroadcastCanNotifyOnlyOnce() = runBlocking {
         var status = ReminderStatus.SCHEDULED
         var notificationCount = 0
-        val coordinator = ReminderFireCoordinator(
-            findReminder = { reminder(status) },
-            markFired = { _, expected, _ ->
-                if (status == ReminderStatus.SCHEDULED && expected == 5_000L) {
-                    status = ReminderStatus.FIRED
-                    true
-                } else false
-            },
-            notificationsAllowed = { true },
-            notify = { notificationCount++ }
-        )
+        val coordinator = coordinator({ status }, { status = it }) { notificationCount++ }
 
         val first = coordinator.fire("reminder-1", 5_000L, 5_100L)
         val duplicate = coordinator.fire("reminder-1", 5_000L, 5_200L)
@@ -47,14 +66,43 @@ class ReminderFireCoordinatorTest {
     }
 
     @Test
-    fun blockedNotificationsDoNotMarkReminderAsFired() = runBlocking {
+    fun exactlyFifteenMinutesLateIsStillNormalNotification() = runBlocking {
         var status = ReminderStatus.SCHEDULED
-        val coordinator = ReminderFireCoordinator(
-            findReminder = { reminder(status) },
-            markFired = { _, _, _ -> status = ReminderStatus.FIRED; true },
-            notificationsAllowed = { false },
-            notify = {}
+        val lateFlags = mutableListOf<Boolean>()
+        val coordinator = coordinator({ status }, { status = it }) { lateFlags += it }
+
+        val result = coordinator.fire(
+            "reminder-1",
+            5_000L,
+            5_000L + ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
         )
+
+        assertEquals(ReminderFireOutcome.FIRED, result)
+        assertEquals(listOf(false), lateFlags)
+        assertEquals(ReminderStatus.FIRED, status)
+    }
+
+    @Test
+    fun moreThanFifteenMinutesLateIsMarkedOverdueAndNotifiedOnce() = runBlocking {
+        var status = ReminderStatus.SCHEDULED
+        val lateFlags = mutableListOf<Boolean>()
+        val coordinator = coordinator({ status }, { status = it }) { lateFlags += it }
+
+        val result = coordinator.fire(
+            "reminder-1",
+            5_000L,
+            5_001L + ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
+        )
+
+        assertEquals(ReminderFireOutcome.OVERDUE_NOTIFIED, result)
+        assertEquals(listOf(true), lateFlags)
+        assertEquals(ReminderStatus.OVERDUE, status)
+    }
+
+    @Test
+    fun blockedNotificationsDoNotChangeScheduledStatus() = runBlocking {
+        var status = ReminderStatus.SCHEDULED
+        val coordinator = coordinator({ status }, { status = it }, allowed = { false }) {}
 
         val result = coordinator.fire("reminder-1", 5_000L, 5_100L)
 
@@ -63,14 +111,57 @@ class ReminderFireCoordinatorTest {
     }
 
     @Test
-    fun staleTriggerCannotFireUpdatedReminder() = runBlocking {
-        var notifications = 0
-        val coordinator = ReminderFireCoordinator(
-            findReminder = { reminder() },
-            markFired = { _, _, _ -> true },
-            notificationsAllowed = { true },
-            notify = { notifications++ }
+    fun securityExceptionAfterNormalClaimMovesReminderToOverdue() = runBlocking {
+        var status = ReminderStatus.SCHEDULED
+        val coordinator = coordinator({ status }, { status = it }) {
+            throw SecurityException("permission revoked")
+        }
+
+        val result = coordinator.fire("reminder-1", 5_000L, 5_100L)
+
+        assertEquals(ReminderFireOutcome.NOTIFICATION_FAILED, result)
+        assertEquals(ReminderStatus.OVERDUE, status)
+    }
+
+    @Test
+    fun securityExceptionOnLateNotificationLeavesReminderOverdue() = runBlocking {
+        var status = ReminderStatus.SCHEDULED
+        val coordinator = coordinator({ status }, { status = it }) {
+            throw SecurityException("permission revoked")
+        }
+
+        val result = coordinator.fire(
+            "reminder-1",
+            5_000L,
+            5_001L + ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
         )
+
+        assertEquals(ReminderFireOutcome.NOTIFICATION_FAILED, result)
+        assertEquals(ReminderStatus.OVERDUE, status)
+    }
+
+    @Test
+    fun appOpenWinningConditionalTransitionPreventsReceiverNotification() = runBlocking {
+        var status = ReminderStatus.OVERDUE
+        var notificationCount = 0
+        val coordinator = coordinator({ status }, { status = it }) { notificationCount++ }
+
+        val result = coordinator.fire(
+            "reminder-1",
+            5_000L,
+            5_001L + ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
+        )
+
+        assertEquals(ReminderFireOutcome.ALREADY_HANDLED, result)
+        assertEquals(0, notificationCount)
+        assertEquals(ReminderStatus.OVERDUE, status)
+    }
+
+    @Test
+    fun staleTriggerCannotFireUpdatedReminder() = runBlocking {
+        var status = ReminderStatus.SCHEDULED
+        var notifications = 0
+        val coordinator = coordinator({ status }, { status = it }) { notifications++ }
 
         val result = coordinator.fire("reminder-1", 4_999L, 5_100L)
 
