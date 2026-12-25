@@ -177,3 +177,13 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Relevant commits: review upload `1ac71fa`; migration test `4ed4901`; IANA guard `896e282`; Mockito removal `d7e23cc`; fixed-offset tests `5c8475a`.
 - CI must be checked against the latest branch head after the notes update. Do not report success until the workflow finishes, including APK upload.
 - No PR was opened or merged; `main` remains untouched.
+
+
+## Claude Phase 3 approval and PR preparation (2026-12-25)
+
+- Added the supplied approval review unchanged at `docs/reviews/CLAUDE_PHASE3_APPROVAL.md` (commit `92dadada237ae21e4f56c70c52129886336b7efc`).
+- Rechecked the review's cited push workflow run `51737945149`: it completed successfully for branch head `74317eaf877f0cb9e26ba13940bc0d5b6ee5ae3a` (conclusion: success).
+- The review explicitly accepts Phase 3 for merging into `docs/engineering-foundation`, but not into `main`; a real version-1-to-version-2 database upgrade test remains a pre-main requirement.
+- Uploading the approval review and this notes update creates newer commits and triggers fresh CI. PR creation is gated on successful CI for the final branch head, not merely the earlier run.
+- Phase 4A is intentionally not started until the user confirms Phase 3 has been merged into `docs/engineering-foundation`. Phase 4A scope: create reminder from UI (date/time picker, device zone), persist it, schedule local notification, and handle notification permission. Phase 4B remains out of scope.
+- No PR has been opened yet; no merge was performed.
