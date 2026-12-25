@@ -21,6 +21,9 @@ object ReminderTimeCalculator {
         leadTime: Duration = Duration.ZERO
     ): Instant {
         require(!leadTime.isNegative) { "Lead time cannot be negative" }
+        require(reminderZoneId in ZoneId.getAvailableZoneIds()) {
+            "Unknown IANA zone: $reminderZoneId"
+        }
 
         val zone = ZoneId.of(reminderZoneId)
         val rules = zone.rules
