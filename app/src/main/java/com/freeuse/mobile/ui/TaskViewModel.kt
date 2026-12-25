@@ -6,11 +6,16 @@ import com.freeuse.mobile.agent.AgentOrchestrator
 import com.freeuse.mobile.agent.DefaultAgentPlanner
 import com.freeuse.mobile.agent.DefaultApprovalStore
 import com.freeuse.mobile.agent.NoopAgentEventSink
-import com.freeuse.mobile.agent.RuleBasedIntentParser
 import com.freeuse.mobile.agent.PlanningResult
+import com.freeuse.mobile.agent.RuleBasedIntentParser
+import com.freeuse.mobile.data.ReminderRepository
 import com.freeuse.mobile.data.TaskEntity
 import com.freeuse.mobile.data.TaskRepository
 import com.freeuse.mobile.domain.TaskStatus
+import com.freeuse.mobile.notifications.ReminderAlarmScheduler
+import com.freeuse.mobile.notifications.ReminderRescheduler
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,8 +23,24 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
+enum class ReminderMessage {
+    SAVED,
+    SCHEDULE_FAILED,
+    INVALID_INPUT,
+    SAVE_FAILED,
+    RESCHEDULE_FAILED,
+    NOTIFICATIONS_DISABLED
+}
+
+class TaskViewModel(
+    private val repository: TaskRepository,
+    private val reminderRepository: ReminderRepository,
+    private val reminderAlarmScheduler: ReminderAlarmScheduler
+) : ViewModel() {
     val tasks: StateFlow<List<TaskEntity>> = repository.observeTasks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val reminders = reminderRepository.observeReminders()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private val orchestrator = AgentOrchestrator(
@@ -32,6 +53,17 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
     private val _latestPlanningResult = MutableStateFlow<PlanningResult?>(null)
     val latestPlanningResult: StateFlow<PlanningResult?> = _latestPlanningResult.asStateFlow()
 
+    private val _reminderMessage = MutableStateFlow<ReminderMessage?>(null)
+    val reminderMessage: StateFlow<ReminderMessage?> = _reminderMessage.asStateFlow()
+
+    private val _deviceZoneId = MutableStateFlow(ZoneId.systemDefault().id)
+    val deviceZoneId: StateFlow<String> = _deviceZoneId.asStateFlow()
+
+    private val rescheduler = ReminderRescheduler(
+        loadFutureScheduled = reminderRepository::findFutureScheduled,
+        schedule = reminderAlarmScheduler::schedule
+    )
+
     fun createTask(title: String) {
         viewModelScope.launch {
             val taskId = repository.createTask(title)
@@ -39,11 +71,46 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         }
     }
 
-    fun markCompleted(taskId: String) {
-        viewModelScope.launch { repository.updateStatus(taskId, TaskStatus.COMPLETED) }
+    fun createReminder(title: String, localDateTime: LocalDateTime, reminderZoneId: String) {
+        viewModelScope.launch {
+            try {
+                val reminder = reminderRepository.createReminder(
+                    title = title,
+                    localDateTime = localDateTime,
+                    reminderZoneId = reminderZoneId
+                )
+                _reminderMessage.value = if (reminderAlarmScheduler.schedule(reminder).isSuccess) {
+                    ReminderMessage.SAVED
+                } else {
+                    ReminderMessage.SCHEDULE_FAILED
+                }
+            } catch (_: IllegalArgumentException) {
+                _reminderMessage.value = ReminderMessage.INVALID_INPUT
+            } catch (_: Exception) {
+                _reminderMessage.value = ReminderMessage.SAVE_FAILED
+            }
+        }
     }
 
-    fun deleteTask(taskId: String) {
-        viewModelScope.launch { repository.deleteTask(taskId) }
+    fun cancelReminder(reminderId: String) {
+        viewModelScope.launch {
+            if (reminderRepository.cancel(reminderId)) {
+                reminderAlarmScheduler.cancel(reminderId)
+            }
+        }
+    }
+
+    fun onAppOpened() {
+        _deviceZoneId.value = ZoneId.systemDefault().id
+        viewModelScope.launch {
+            val summary = rescheduler.rescheduleFuture()
+            if (summary.failedReminderIds.isNotEmpty()) {
+                _reminderMessage.value = ReminderMessage.RESCHEDULE_FAILED
+            }
+        }
+    }
+
+    fun onNotificationPermissionDenied() {
+        _reminderMessage.value = ReminderMessage.NOTIFICATIONS_DISABLED
     }
 }
