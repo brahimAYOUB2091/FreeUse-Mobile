@@ -69,10 +69,30 @@ class ReminderTimeCalculatorTest {
 
     @Test
     fun rejectsUnknownZoneId() {
-        assertThrows(java.time.DateTimeException::class.java) {
+        assertThrows(IllegalArgumentException::class.java) {
             ReminderTimeCalculator.resolveTriggerInstant(
                 LocalDateTime.parse("2026-12-25T08:00:00"),
                 "America/NotARealCity"
+            )
+        }
+    }
+
+    @Test
+    fun rejectsFixedOffsetZoneId() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ReminderTimeCalculator.resolveTriggerInstant(
+                LocalDateTime.parse("2026-12-25T08:00:00"),
+                "+01:00"
+            )
+        }
+    }
+
+    @Test
+    fun rejectsUtcPrefixedFixedOffsetZoneId() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ReminderTimeCalculator.resolveTriggerInstant(
+                LocalDateTime.parse("2026-12-25T08:00:00"),
+                "UTC+1"
             )
         }
     }
