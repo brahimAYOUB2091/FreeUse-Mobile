@@ -47,9 +47,24 @@ class ReminderRepository(private val dao: ReminderDao) {
     suspend fun findFutureScheduled(nowEpochMillis: Long): List<ReminderEntity> =
         dao.findFutureScheduled(nowEpochMillis)
 
+    suspend fun findExpiredScheduled(cutoffEpochMillis: Long): List<ReminderEntity> =
+        dao.findExpiredScheduled(cutoffEpochMillis)
+
     suspend fun cancel(id: String): Boolean =
         dao.cancelIfScheduled(id, System.currentTimeMillis()) > 0
 
     suspend fun markFired(id: String, expectedTriggerEpochMillis: Long, nowEpochMillis: Long): Boolean =
         dao.markFiredIfScheduled(id, expectedTriggerEpochMillis, nowEpochMillis) > 0
+
+    suspend fun markOverdueIfScheduled(
+        id: String,
+        expectedTriggerEpochMillis: Long,
+        cutoffEpochMillis: Long,
+        nowEpochMillis: Long
+    ): Boolean = dao.markOverdueIfScheduled(
+        id, expectedTriggerEpochMillis, cutoffEpochMillis, nowEpochMillis
+    ) > 0
+
+    suspend fun markOverdueIfFired(id: String, nowEpochMillis: Long): Boolean =
+        dao.markOverdueIfFired(id, nowEpochMillis) > 0
 }
