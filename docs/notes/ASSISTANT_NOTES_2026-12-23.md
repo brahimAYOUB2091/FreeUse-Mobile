@@ -146,3 +146,66 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Both Android CI runs report `completed / success`; the corresponding build job details were checked.
 - PR #1 remains open and unmerged; base branch remains `docs/engineering-foundation`.
 - No merge was performed and `main` was not modified.
+
+
+## Phase 3 implementation — reminder model, Room migration, and time calculation (2026-12-25)
+
+- Verified PR #1 is merged into `docs/engineering-foundation` at merge commit `ea672baf5bc670f96fbfcdf6f4ef5164d92ad5f8`.
+- Created a separate branch `feat/phase-3-reminder-foundation` from that merged engineering branch. `main` was not used as the base.
+- Added `ReminderEntity` with persisted ISO local date-time, IANA reminder zone ID, zone selection source, lead time, derived trigger instant, and reminder lifecycle status.
+- Added distinct `ReminderStatus` and `ZoneSelectionSource` enums, plus `ReminderDao`.
+- Upgraded Room schema from version 1 to 2 with `MIGRATION_1_2`, creating the reminders table and index without dropping or rebuilding the existing tasks table.
+- Registered the migration in `FreeUseApplication`; existing installs can therefore migrate instead of relying on destructive migration.
+- Added pure `ReminderTimeCalculator` with the agreed DST policy: shift nonexistent local times forward by the gap; choose the first occurrence for repeated local times; subtract lead time after resolving the event instant.
+- Added unit tests for Tokyo, Algeria, lead-time subtraction, Paris DST gap/overlap, invalid zone IDs, and negative lead time.
+- Added a Mockito-backed migration contract test verifying table/index creation and absence of task-table drops.
+- Added `docs/architecture/PHASE_3_REMINDER_FOUNDATION.md`.
+- Deliberately deferred alarms, notifications, permission handling, reboot rescheduling, reminder UI, and zone picker to Phase 4.
+- CI status must be checked against the latest branch head after these commits; do not claim success until both test/build and APK upload jobs complete.
+- No PR was created or merged. The phase 3 branch must remain unmerged.
+
+
+## Claude Phase 3 review — fixes 1 and 2 (2026-12-25)
+
+- Uploaded the supplied review unchanged to `docs/reviews/CLAUDE_PHASE3_REVIEW.md`.
+- Inspected failed GitHub Actions run `51736716442`, job `159937953854`, using the decoded job log (not just the review's hypothesis).
+- Confirmed the exact failure: `ReminderMigrationTest > migrationAddsReminderTableAndIndexWithoutDroppingTasks FAILED`, `NullPointerException at ReminderMigrationTest.kt:19`. The debug and release unit-test tasks each report the same single failing test (56 tests completed, 1 failed). `Upload debug APK` was skipped because tests failed.
+- Replaced the Mockito captor/mock with a Java dynamic proxy that records SQL passed to `execSQL`; retained the table/index/no-drop assertions and added an explicit two-statements assertion.
+- Removed the now-unused `mockito-core` test dependency.
+- Hardened `ReminderTimeCalculator` to require the zone ID to be a member of `ZoneId.getAvailableZoneIds()` before resolving it. This rejects fixed-offset IDs such as `+01:00` and `UTC+1`.
+- Updated the unknown-zone test to expect `IllegalArgumentException`; added explicit rejection tests for both fixed-offset forms.
+- Relevant commits: review upload `1ac71fa`; migration test `4ed4901`; IANA guard `896e282`; Mockito removal `d7e23cc`; fixed-offset tests `5c8475a`.
+- CI must be checked against the latest branch head after the notes update. Do not report success until the workflow finishes, including APK upload.
+- No PR was opened or merged; `main` remains untouched.
+
+
+## Claude Phase 3 approval and PR preparation (2026-12-25)
+
+- Added the supplied approval review unchanged at `docs/reviews/CLAUDE_PHASE3_APPROVAL.md` (commit `92dadada237ae21e4f56c70c52129886336b7efc`).
+- Rechecked the review's cited push workflow run `51737945149`: it completed successfully for branch head `74317eaf877f0cb9e26ba13940bc0d5b6ee5ae3a` (conclusion: success).
+- The review explicitly accepts Phase 3 for merging into `docs/engineering-foundation`, but not into `main`; a real version-1-to-version-2 database upgrade test remains a pre-main requirement.
+- Uploading the approval review and this notes update creates newer commits and triggers fresh CI. PR creation is gated on successful CI for the final branch head, not merely the earlier run.
+- Phase 4A is intentionally not started until the user confirms Phase 3 has been merged into `docs/engineering-foundation`. Phase 4A scope: create reminder from UI (date/time picker, device zone), persist it, schedule local notification, and handle notification permission. Phase 4B remains out of scope.
+- No PR has been opened yet; no merge was performed.
+
+
+## Phase 3 PR and independent assessment of Claude's Phase 4A plan (2026-12-25)
+
+- Opened PR #3 from `feat/phase-3-reminder-foundation` to `docs/engineering-foundation`: https://github.com/brahimAYOUB2091/FreeUse-Mobile/pull/3. It is open and unmerged.
+- Latest pre-PR CI on head `a7a863309c5f8eec5153e47fbd77fe9cecaa32c7` completed successfully: `Test and build` and `Upload debug APK` both passed (run `51739163874`).
+- GitHub reports the PR mergeable and clean; 15 changed files are confined to Phase 3 reminder foundation, review, architecture, and notes.
+- Independent assessment of `CLAUDE_PHASE4A_PLAN.md`: agree with the staged scope and with deferring boot rescheduling/overdue/zone picker/lead-time to 4B. Keep timezone captured and stored at reminder creation; reject past times; persist before scheduling; cancel alarm when cancelled; receiver must re-read Room and verify SCHEDULED plus matching trigger before notifying; use immutable, non-exported PendingIntent/receiver; notification denial must not delete the saved reminder.
+- Important implementation guardrails for 4A: use a stable unique PendingIntent identity per reminder; make save/schedule failure states explicit and recoverable; create the notification channel; schedule only after Room commit; do not treat AlarmManager scheduling as proof that a notification was delivered. Document that reboot/force-stop can leave the alarm unscheduled until a later phase/app launch.
+- On Android 13+, ask for POST_NOTIFICATIONS in context. If denied, retain the reminder and show a clear delivery-blocked warning; avoid repeatedly prompting on every save.
+- Signing: agree with Claude's proposal to compare the signing certificate fingerprints of two CI APKs first. Do not add a debug keystore to this public repository. If fingerprints differ and in-place upgrade testing is required, prefer a GitHub Actions secret-backed keystore with tightly scoped workflow access; fork PR workflows must not receive secrets. Do not create or upload a key without Brahim's explicit approval.
+- Phase 4A has not started. It must begin on a new branch only after Brahim confirms PR #3 was merged into `docs/engineering-foundation`.
+
+
+## CI verification — Phase 3 PR head (2026-12-25)
+
+- Rechecked workflow run `51741067175`: `completed / success`; its `build` job passed both `Test and build` and `Upload debug APK`.
+- The run uploaded artifact `freeuse-debug-apk` (9,267,615 bytes; SHA-256 `869ad1434bd453cb30f86cca1c589d434f25eb61406e312c4fb107d56b5caa4e`).
+- The run record's `head_sha` is `a7a863309c5f8eec5153e47fbd77fe9cecaa32c7`, while the PR head is `e7da8aabb6ab72f812c9b5ca5e244505f788de59`. This is consistent with the pull_request merge-ref run; separately verified current PR-head checks for `e7da8aabb6ab72f812c9b5ca5e244505f788de59`: push run `51741105229` and pull_request run `51741110181` both completed successfully.
+- CodeRabbit check was skipped because reviews are disabled for base branch `docs/engineering-foundation`; this is not an Android CI failure, but it means CodeRabbit did not provide a review.
+- PR #3 remains open, unmerged, and mergeable/clean; base is `docs/engineering-foundation`. No merge was performed.
+- The real Room v1-to-v2 upgrade test remains a pre-`main` requirement. Phase 4A must not begin until Brahim confirms that he personally merged PR #3 into `docs/engineering-foundation`.
