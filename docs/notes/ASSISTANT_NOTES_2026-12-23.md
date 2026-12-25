@@ -209,3 +209,48 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - CodeRabbit check was skipped because reviews are disabled for base branch `docs/engineering-foundation`; this is not an Android CI failure, but it means CodeRabbit did not provide a review.
 - PR #3 remains open, unmerged, and mergeable/clean; base is `docs/engineering-foundation`. No merge was performed.
 - The real Room v1-to-v2 upgrade test remains a pre-`main` requirement. Phase 4A must not begin until Brahim confirms that he personally merged PR #3 into `docs/engineering-foundation`.
+
+
+## Phase 3 merge and Phase 4A implementation (2026-12-25)
+
+### Phase 3 merge
+
+- Brahim explicitly authorized merging PR #3 and starting Phase 4A.
+- Merged PR #3 into `docs/engineering-foundation` using a merge commit; GitHub confirmed `merged: true`.
+- PR: https://github.com/brahimAYOUB2091/FreeUse-Mobile/pull/3
+- Merge commit: `06151c94c4ae7a50da1432c43d367b9e8ca8d10c`.
+- Verified PR #3 is closed with `merged_at=2026-12-25T07:01:05Z`; `main` was not changed.
+
+### Phase 4A branch
+
+- Created a separate branch from `docs/engineering-foundation`: `feat/phase-4a-reminder-scheduling`.
+- No Phase 4A PR has been opened and no Phase 4A merge has been performed.
+- Added Room-backed reminder repository methods and a future-`SCHEDULED` query.
+- Added Android `AlarmManager.setAndAllowWhileIdle()` scheduling with a stable reminder-specific immutable PendingIntent identity. Re-scheduling the same reminder ID replaces its existing alarm.
+- Added a non-exported alarm receiver that re-reads Room, verifies the reminder remains `SCHEDULED`, checks the expected trigger, checks notification permission/channel availability, and uses a conditional atomic transition from `SCHEDULED` to `FIRED` before notifying.
+- Added `FIRED` as a new enum value stored in the existing TEXT column; this does not change Room's schema and no migration was added.
+- Cancellation uses a conditional Room update so it cannot overwrite a reminder already fired.
+- A stale alarm broadcast is not allowed to cancel a newer alarm for the same reminder.
+- Added notification channel creation, Android 13+ `POST_NOTIFICATIONS` permission request, and visible warnings for denied permission/disabled notifications.
+- Added create-reminder UI with date/time pickers, the current device IANA zone shown to the user, future-time validation, reminder list, and cancellation.
+- Added English and Arabic string resources for the current task/reminder UI.
+- Added app-open recovery: each Activity resume queries future reminders still in `SCHEDULED` and retries scheduling. A scheduling failure is surfaced in the UI; the Room reminder is retained.
+- Documented 4A scope and limitations in `docs/architecture/PHASE_4A_LOCAL_REMINDERS.md`.
+- Added unit tests for repeated app-open rescheduling, continuing after a scheduling failure, duplicate alarm broadcasts, blocked notification permission, and stale triggers.
+- Reboot rescheduling, overdue processing, exact-alarm permission, lead time, and manual zone selection remain out of scope. Doze may delay `setAndAllowWhileIdle()`.
+
+### APK signing certificate comparison
+
+- Downloaded and extracted the actual `app-debug.apk` from workflow artifacts for runs `51741067175` and `51741105229`.
+- Parsed the APK v2 signing block and independently confirmed the certificate SHA-256 fingerprints with `keytool -printcert`.
+- Run `51741067175`: `31:D3:2F:CF:4B:D9:09:27:14:A7:5E:B4:91:FD:AE:E6:81:DB:AC:53:DA:38:20:05:3B:36:95:A7:27:CF:2D:68`.
+- Run `51741105229`: `43:B7:09:02:9A:E6:9D:FE:65:62:4C:A8:2F:6E:62:1C:B4:33:04:9C:06:03:47:B3:F7:30:17:F9:49:48:41:52`.
+- The fingerprints differ. This confirms that the CI debug APKs were signed with different debug certificates; installing a later APK over an earlier one may fail with a signature mismatch.
+- Recommendation: use a stable debug keystore stored in GitHub Secrets, with secrets restricted to trusted workflows. Do not put a keystore or password in the public repository. No key was created, uploaded, or configured; that remains subject to Brahim's explicit approval.
+
+### Validation and merge status
+
+- The Phase 4A source and tests have been committed directly to the new feature branch through GitHub Contents API.
+- No local Gradle build was run in this environment. Android compilation, unit tests, and APK artifact generation remain pending GitHub Actions validation for the latest branch head.
+- Do not claim Phase 4A passes until its latest CI run completes successfully.
+- Do not open or merge a Phase 4A PR until CI and code review are complete. Never merge Phase 4A without Brahim's explicit approval.
