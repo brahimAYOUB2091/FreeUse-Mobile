@@ -13,6 +13,7 @@ import com.freeuse.mobile.data.TaskEntity
 import com.freeuse.mobile.data.TaskRepository
 import com.freeuse.mobile.domain.TaskStatus
 import com.freeuse.mobile.notifications.ReminderAlarmScheduler
+import com.freeuse.mobile.notifications.ReminderFireCoordinator
 import com.freeuse.mobile.notifications.ReminderRescheduler
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -83,7 +84,8 @@ class TaskViewModel(
         title: String,
         localDateTime: LocalDateTime,
         reminderZoneId: String,
-        notificationsAllowed: Boolean
+        notificationsAllowed: Boolean,
+        onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
             try {
@@ -92,6 +94,7 @@ class TaskViewModel(
                     localDateTime = localDateTime,
                     reminderZoneId = reminderZoneId
                 )
+                onSaved()
                 val schedulingSucceeded = reminderAlarmScheduler.schedule(reminder).isSuccess
                 _reminderMessage.value = reminderMessageAfterSave(
                     schedulingSucceeded = schedulingSucceeded,
@@ -113,16 +116,26 @@ class TaskViewModel(
         }
     }
 
-    fun onAppOpened() {
+    fun onAppOpened(nowEpochMillis: Long = System.currentTimeMillis()) {
         _deviceZoneId.value = ZoneId.systemDefault().id
         viewModelScope.launch {
-            val summary = rescheduler.rescheduleFuture()
+            val cutoff = nowEpochMillis - ReminderFireCoordinator.DEFAULT_GRACE_PERIOD_MILLIS
+            val expired = reminderRepository.findExpiredScheduled(cutoff)
+            expired.forEach { reminder ->
+                val changed = reminderRepository.markOverdueIfScheduled(
+                    reminder.id,
+                    reminder.triggerInstantEpochMillis,
+                    cutoff,
+                    nowEpochMillis
+                )
+                if (changed) reminderAlarmScheduler.cancel(reminder.id)
+            }
+            val summary = rescheduler.rescheduleFuture(nowEpochMillis)
             if (summary.failedReminderIds.isNotEmpty()) {
                 _reminderMessage.value = ReminderMessage.RESCHEDULE_FAILED
             }
         }
     }
-
 }
 
 internal fun reminderMessageAfterSave(
@@ -133,4 +146,3 @@ internal fun reminderMessageAfterSave(
     !notificationsAllowed -> ReminderMessage.NOTIFICATIONS_DISABLED
     else -> ReminderMessage.SAVED
 }
-
