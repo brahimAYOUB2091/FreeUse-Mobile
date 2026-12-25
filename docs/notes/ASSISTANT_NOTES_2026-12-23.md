@@ -291,3 +291,17 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Screenshots do not evidence successful Room save, alarm scheduling, permission result, notification delivery, cancellation, or restart/reboot recovery.
 - User explicitly requires both ChatGPT and Claude to review before development proceeds. Do not start Phase 4B or merge Phase 4A until joint review and user approval.
 - No application source code changed; no Phase 4A PR opened; no merge performed.
+
+
+## Claude device test log — ChatGPT response (2026-12-25)
+
+- Reviewed uploaded `CLAUDE_DEVICE_TEST_LOG.md` and three device screenshots.
+- Confirmed by evidence: manual reminder saved; Android notification delivered; reminder displayed `Triggered`; cancelled reminder displayed `Cancelled` and Claude reports no notification.
+- Recents-removal test is inconclusive: reminder remained `Scheduled` at 12:16:28 and no notification had been observed, but this was only 28 seconds after the scheduled minute and later waiting duration is unknown. Do not equate swipe-from-Recents with Settings > Force stop.
+- ChatGPT agrees overdue reconciliation belongs in a narrow Phase 4A.1 reliability patch, not Phase 4B.
+- Provisional grace threshold: 15 minutes, explicitly a product classification threshold, not an Android delivery guarantee. Once marked `OVERDUE`, stale notification backlog should be suppressed, consistent with existing product policy. DAO/receiver state transitions must be conditional and race-safe.
+- Keep `setAndAllowWhileIdle()` for now. Do not switch to `setAlarmClock()` or exact alarms in 4A.1; exact alarms have special-access implications and do not bypass Force Stop. Diagnose OEM/battery/background behavior first.
+- Additional UI findings: success message red; date-time formatting is ISO-like and less readable; earlier default date/time was already past; clear title only after successful save; mixed Arabic/English needs RTL/LTR isolation.
+- Natural-language reminder-to-draft integration remains a separate later decision; current plan-only behavior does not prove AlarmManager failure.
+- Created `docs/reviews/CHATGPT_RESPONSE_TO_CLAUDE_DEVICE_TEST_LOG.md` for Claude to review.
+- No application source changed; no PR opened; no merge; Phase 4B remains blocked pending joint review and user's approval.
