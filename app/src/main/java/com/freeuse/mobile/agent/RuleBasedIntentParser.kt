@@ -50,6 +50,13 @@ class RuleBasedIntentParser : IntentParser {
         }
 
         val command = removePolitePrefixes(normalized)
+        if (containsNegation(command)) {
+            return clarification(original, ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+        }
+        if (containsSequenceMarker(command)) {
+            return clarification(original, ClarificationReason.AMBIGUOUS_INTENT)
+        }
+
         val firstToken = command.split(Regex("[^\\p{L}\\p{N}]+"))
             .firstOrNull { it.isNotBlank() }
             ?: return clarification(original, ClarificationReason.UNKNOWN_INTENT)
@@ -123,13 +130,19 @@ class RuleBasedIntentParser : IntentParser {
         return value
     }
 
-    private fun isNegatedOpening(command: String, firstToken: String): Boolean {
-        if (firstToken in setOf("don't", "dont", "never", "cannot", "can't", "لا", "لم", "لن", "ما")) {
-            return true
-        }
-        return command.startsWith("do not ") || command.startsWith("don't ") ||
-            command.startsWith("dont ") || command.startsWith("don’t ") ||
-            command.startsWith("لا تقم ") || command.startsWith("لا ترسل ")
+    private fun containsNegation(command: String): Boolean {
+        val englishNegation = Regex(
+            "(?<![\\\\p{L}\\\\p{N}])(?:not|don't|dont|never|no)(?![\\\\p{L}\\\\p{N}])"
+        )
+        if (englishNegation.containsMatchIn(command)) return true
+
+        val arabicNegations = setOf("لا", "لن", "لم")
+        return arabicTokens(command).any { it in arabicNegations }
+    }
+
+    private fun containsSequenceMarker(command: String): Boolean {
+        val englishThen = Regex("(?<![\\\\p{L}\\\\p{N}])then(?![\\\\p{L}\\\\p{N}])")
+        return englishThen.containsMatchIn(command) || "ثم" in arabicTokens(command)
     }
 
     private fun containsKeyword(text: String, keyword: String): Boolean {
