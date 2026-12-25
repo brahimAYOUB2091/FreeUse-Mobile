@@ -27,13 +27,15 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     notificationsAllowed = { ReminderNotifications.canPost(context) },
                     notify = { reminder -> ReminderNotifications.show(context, reminder) }
                 )
-                coordinator.fire(
+                val outcome = coordinator.fire(
                     reminderId = reminderId,
                     expectedTriggerEpochMillis = expectedTrigger,
                     nowEpochMillis = System.currentTimeMillis()
                 )
-                // AlarmManager alarms are one-shot; cancel defensively to clear the stable token.
-                app.reminderAlarmScheduler.cancel(reminderId)
+                // Do not cancel on a stale broadcast: a newer trigger may already be scheduled.
+                if (outcome == ReminderFireOutcome.FIRED) {
+                    app.reminderAlarmScheduler.cancel(reminderId)
+                }
             } catch (exception: Exception) {
                 Log.e(TAG, "Unable to process reminder alarm", exception)
             } finally {
