@@ -146,3 +146,20 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Both Android CI runs report `completed / success`; the corresponding build job details were checked.
 - PR #1 remains open and unmerged; base branch remains `docs/engineering-foundation`.
 - No merge was performed and `main` was not modified.
+
+
+## Phase 3 implementation — reminder model, Room migration, and time calculation (2026-12-25)
+
+- Verified PR #1 is merged into `docs/engineering-foundation` at merge commit `ea672baf5bc670f96fbfcdf6f4ef5164d92ad5f8`.
+- Created a separate branch `feat/phase-3-reminder-foundation` from that merged engineering branch. `main` was not used as the base.
+- Added `ReminderEntity` with persisted ISO local date-time, IANA reminder zone ID, zone selection source, lead time, derived trigger instant, and reminder lifecycle status.
+- Added distinct `ReminderStatus` and `ZoneSelectionSource` enums, plus `ReminderDao`.
+- Upgraded Room schema from version 1 to 2 with `MIGRATION_1_2`, creating the reminders table and index without dropping or rebuilding the existing tasks table.
+- Registered the migration in `FreeUseApplication`; existing installs can therefore migrate instead of relying on destructive migration.
+- Added pure `ReminderTimeCalculator` with the agreed DST policy: shift nonexistent local times forward by the gap; choose the first occurrence for repeated local times; subtract lead time after resolving the event instant.
+- Added unit tests for Tokyo, Algeria, lead-time subtraction, Paris DST gap/overlap, invalid zone IDs, and negative lead time.
+- Added a Mockito-backed migration contract test verifying table/index creation and absence of task-table drops.
+- Added `docs/architecture/PHASE_3_REMINDER_FOUNDATION.md`.
+- Deliberately deferred alarms, notifications, permission handling, reboot rescheduling, reminder UI, and zone picker to Phase 4.
+- CI status must be checked against the latest branch head after these commits; do not claim success until both test/build and APK upload jobs complete.
+- No PR was created or merged. The phase 3 branch must remain unmerged.
