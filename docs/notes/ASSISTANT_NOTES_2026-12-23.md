@@ -163,3 +163,17 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Deliberately deferred alarms, notifications, permission handling, reboot rescheduling, reminder UI, and zone picker to Phase 4.
 - CI status must be checked against the latest branch head after these commits; do not claim success until both test/build and APK upload jobs complete.
 - No PR was created or merged. The phase 3 branch must remain unmerged.
+
+
+## Claude Phase 3 review — fixes 1 and 2 (2026-12-25)
+
+- Uploaded the supplied review unchanged to `docs/reviews/CLAUDE_PHASE3_REVIEW.md`.
+- Inspected failed GitHub Actions run `51736716442`, job `159937953854`, using the decoded job log (not just the review's hypothesis).
+- Confirmed the exact failure: `ReminderMigrationTest > migrationAddsReminderTableAndIndexWithoutDroppingTasks FAILED`, `NullPointerException at ReminderMigrationTest.kt:19`. The debug and release unit-test tasks each report the same single failing test (56 tests completed, 1 failed). `Upload debug APK` was skipped because tests failed.
+- Replaced the Mockito captor/mock with a Java dynamic proxy that records SQL passed to `execSQL`; retained the table/index/no-drop assertions and added an explicit two-statements assertion.
+- Removed the now-unused `mockito-core` test dependency.
+- Hardened `ReminderTimeCalculator` to require the zone ID to be a member of `ZoneId.getAvailableZoneIds()` before resolving it. This rejects fixed-offset IDs such as `+01:00` and `UTC+1`.
+- Updated the unknown-zone test to expect `IllegalArgumentException`; added explicit rejection tests for both fixed-offset forms.
+- Relevant commits: review upload `1ac71fa`; migration test `4ed4901`; IANA guard `896e282`; Mockito removal `d7e23cc`; fixed-offset tests `5c8475a`.
+- CI must be checked against the latest branch head after the notes update. Do not report success until the workflow finishes, including APK upload.
+- No PR was opened or merged; `main` remains untouched.
