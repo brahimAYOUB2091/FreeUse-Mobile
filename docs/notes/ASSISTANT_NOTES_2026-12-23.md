@@ -199,3 +199,13 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - On Android 13+, ask for POST_NOTIFICATIONS in context. If denied, retain the reminder and show a clear delivery-blocked warning; avoid repeatedly prompting on every save.
 - Signing: agree with Claude's proposal to compare the signing certificate fingerprints of two CI APKs first. Do not add a debug keystore to this public repository. If fingerprints differ and in-place upgrade testing is required, prefer a GitHub Actions secret-backed keystore with tightly scoped workflow access; fork PR workflows must not receive secrets. Do not create or upload a key without Brahim's explicit approval.
 - Phase 4A has not started. It must begin on a new branch only after Brahim confirms PR #3 was merged into `docs/engineering-foundation`.
+
+
+## CI verification — Phase 3 PR head (2026-12-25)
+
+- Rechecked workflow run `51741067175`: `completed / success`; its `build` job passed both `Test and build` and `Upload debug APK`.
+- The run uploaded artifact `freeuse-debug-apk` (9,267,615 bytes; SHA-256 `869ad1434bd453cb30f86cca1c589d434f25eb61406e312c4fb107d56b5caa4e`).
+- The run record's `head_sha` is `a7a863309c5f8eec5153e47fbd77fe9cecaa32c7`, while the PR head is `e7da8aabb6ab72f812c9b5ca5e244505f788de59`. This is consistent with the pull_request merge-ref run; separately verified current PR-head checks for `e7da8aabb6ab72f812c9b5ca5e244505f788de59`: push run `51741105229` and pull_request run `51741110181` both completed successfully.
+- CodeRabbit check was skipped because reviews are disabled for base branch `docs/engineering-foundation`; this is not an Android CI failure, but it means CodeRabbit did not provide a review.
+- PR #3 remains open, unmerged, and mergeable/clean; base is `docs/engineering-foundation`. No merge was performed.
+- The real Room v1-to-v2 upgrade test remains a pre-`main` requirement. Phase 4A must not begin until Brahim confirms that he personally merged PR #3 into `docs/engineering-foundation`.
