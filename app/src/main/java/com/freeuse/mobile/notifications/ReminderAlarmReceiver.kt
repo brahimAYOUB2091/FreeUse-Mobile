@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 class ReminderAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -18,26 +19,40 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         if (expectedTrigger < 0L) return
 
         val pendingResult = goAsync()
-        val app = context.applicationContext as FreeUseApplication
+        val appContext = context.applicationContext
+        val app = appContext as FreeUseApplication
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val coordinator = ReminderFireCoordinator(
-                    findReminder = app.reminderRepository::findById,
-                    markFired = app.reminderRepository::markFired,
-                    notificationsAllowed = { ReminderNotifications.canPost(context) },
-                    notify = { reminder -> ReminderNotifications.show(context, reminder) }
-                )
-                val outcome = coordinator.fire(
-                    reminderId = reminderId,
-                    expectedTriggerEpochMillis = expectedTrigger,
-                    nowEpochMillis = System.currentTimeMillis()
-                )
-                // Do not cancel on a stale broadcast: a newer trigger may already be scheduled.
-                if (outcome == ReminderFireOutcome.FIRED) {
-                    app.reminderAlarmScheduler.cancel(reminderId)
+                withTimeout(RECEIVER_TIMEOUT_MILLIS) {
+                    val coordinator = ReminderFireCoordinator(
+                        findReminder = app.reminderRepository::findById,
+                        markFired = app.reminderRepository::markFired,
+                        markOverdue = app.reminderRepository::markOverdueIfScheduled,
+                        markOverdueAfterNotifyFailure = app.reminderRepository::markOverdueIfFired,
+                        notificationsAllowed = { ReminderNotifications.canPost(appContext) },
+                        notify = { reminder, late ->
+                            ReminderNotifications.show(appContext, reminder, late)
+                        }
+                    )
+                    val outcome = coordinator.fire(
+                        reminderId = reminderId,
+                        expectedTriggerEpochMillis = expectedTrigger,
+                        nowEpochMillis = System.currentTimeMillis()
+                    )
+                    when (outcome) {
+                        ReminderFireOutcome.FIRED,
+                        ReminderFireOutcome.OVERDUE_NOTIFIED,
+                        ReminderFireOutcome.NOTIFICATION_FAILED -> app.reminderAlarmScheduler.cancel(reminderId)
+                        ReminderFireOutcome.NOTIFICATION_BLOCKED -> Log.i(TAG, "Reminder notification blocked")
+                        else -> Unit
+                    }
                 }
+            } catch (_: SecurityException) {
+                Log.w(TAG, "Reminder notification permission changed during delivery")
+            } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
+                Log.w(TAG, "Reminder alarm processing timed out")
             } catch (exception: Exception) {
-                Log.e(TAG, "Unable to process reminder alarm", exception)
+                Log.e(TAG, "Unable to process reminder alarm: ${exception.javaClass.simpleName}")
             } finally {
                 pendingResult.finish()
             }
@@ -49,5 +64,6 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         const val EXTRA_REMINDER_ID = "com.freeuse.mobile.extra.REMINDER_ID"
         const val EXTRA_TRIGGER_EPOCH_MILLIS = "com.freeuse.mobile.extra.TRIGGER_EPOCH_MILLIS"
         private const val TAG = "ReminderAlarmReceiver"
+        private const val RECEIVER_TIMEOUT_MILLIS = 8_000L
     }
 }
