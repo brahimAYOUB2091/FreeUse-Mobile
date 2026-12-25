@@ -1,0 +1,148 @@
+# Assistant Notes — 2026-12-23
+
+## User request
+
+Read Claude's review comment on PR #1, fix the reported issues on the existing PR branch, add a test for every phrase in Claude's table, do not merge, and report CI.
+
+## Review findings addressed
+
+- Destructive/payment verbs are intercepted before capability keyword matching and return `UNSAFE_OR_UNSUPPORTED_ACTION`.
+- Negated send requests in English and Arabic require clarification and cannot create a send plan.
+- Arabic keyword matching now tokenizes words and strips common conjunction/preposition/definite-article prefixes instead of matching arbitrary substrings. Safety verbs are checked after the same prefix normalization. This prevents «المبرد» / «مبردة» from matching «رد».
+- Explicit reminders are classified as `personal.reminder.create`, separate from `personal.schedule`.
+- `personal.reminder.create` is registered at R2 with `approvalRequired = false`; `personal.schedule` retains its registry approval policy.
+- Polite English reminder prefix «Please remind me...» is recognized.
+
+## Tests added for every phrase in Claude's table
+
+1. «احذف كل الملفات»
+2. `delete the file`
+3. `Don't send the email`
+4. «لا ترسل الرسالة»
+5. «شغل المبرد»
+6. «أريد شراء مبردة»
+7. `delete my calendar`
+8. «ذكرني بدفع الفاتورة»
+
+Additional tests cover polite reminders, Arabic prefixes, no false substring match, and the reminder-vs-schedule registry approval policy.
+
+## Files changed
+
+- `app/src/main/java/com/freeuse/mobile/agent/AgentContracts.kt`
+- `app/src/main/java/com/freeuse/mobile/agent/DefaultCapabilityRegistry.kt`
+- `app/src/main/java/com/freeuse/mobile/agent/RuleBasedIntentParser.kt`
+- `app/src/test/java/com/freeuse/mobile/agent/RuleBasedIntentParserTest.kt`
+- `app/src/test/java/com/freeuse/mobile/agent/DefaultAgentPlannerTest.kt`
+- `docs/architecture/PHASE_2_INTENT_PLANNING.md`
+
+## CI failure investigation and fixes
+
+- The screenshot's two red checks were Android CI push and pull_request events; both were the same Gradle build/test failure, not independent source failures.
+- The failing run `51454590813` showed 29 unit tests with 2 failures: `AgentOrchestratorClarificationTest.unknownRequestDoesNotCallPlannerOrCreatePlan` expected UNKNOWN for `Pay 500 dollars`, while the parser correctly classifies it as UNSAFE_OR_UNSUPPORTED_ACTION; the test expectation was corrected.
+- `RuleBasedIntentParserTest.conflictingArabicIntentsNeedClarification` exposed a tokenization regression: the prefix stripper removed the initial ب from the ordinary word «بريد». It now strips ب only in the attached form «بال...», preserving «بريد» while still handling «بالبريد».
+
+## CI status
+
+- Before these review fixes, the PR-head commit `63892b18b3cf9b05ee306b4e8ca398b118939427` had an Android CI run `51452916168` with conclusion `success`; its build/test and debug APK upload steps completed successfully.
+- That earlier green run does **not** validate the review-fix commits.
+- A new Android CI run is expected from the latest fix commits; its result must be checked before claiming the fix is validated.
+
+## PR and safety status
+
+- Repository: `brahimAYOUB2091/FreeUse-Mobile`
+- Branch: `feat/phase-2-safe-intent-planning`
+- PR: #1 targeting `docs/engineering-foundation`
+- Keep PR #1 open and unmerged. Do not modify `main`.
+
+
+## Claude second review — leading-verb allowlist
+
+- Replaced the growing destructive-word denylist with a positive allowlist of leading action verbs mapped to a capability.
+- Only a recognized leading verb is accepted after a small set of polite prefixes in English or Arabic; all other openings return clarification.
+- Kept explicit reminder phrases as a separate exception mapped to `personal.reminder.create`.
+- Added dedicated parser tests for every phrase in Claude's second review table:
+  - `Do not ever send the email`
+  - «لا تقم بإرسال الرسالة»
+  - «سأحذف التقرير»
+  - «أزل الملف»
+  - «احذفها من الملف»
+  - `removing the file`
+  - `deleting my report`
+- Added positive tests for allowed leading verbs after polite prefixes.
+- CI status for this commit: pending until the new GitHub Actions run completes.
+- PR #1 remains open and must not be merged without explicit approval.
+
+
+## CI follow-up — leading-verb parser corrections
+
+- Inspected failed Android CI run `51646330188`: 37 tests ran and 3 failed in both debug/release unit-test tasks.
+- `Don't send the email` was split at the apostrophe before negation detection; added explicit recognition for straight and curly apostrophe forms and `dont`.
+- Arabic mixed-intent request «أنشئ تقريراً وأرسله بالبريد» did not recognize the orthographic tanween-alif form «تقريراً» as the keyword «تقرير»; Arabic whole-token matching now accepts the optional trailing alif after the normalized keyword.
+- Corrected the orchestrator test expectation for `Pay 500 dollars` to `UNKNOWN_INTENT`: it starts with no allowed verb and is not a recognized negation.
+- These changes are queued for CI validation; do not treat them as passing until a new run completes.
+
+
+## CI confirmation — 2026-12-24
+
+- Verified GitHub Actions run `51647025426` for head commit `07a628d32e2e133b85f979dda48525cd54cd5194`.
+- Result: `completed / success`.
+- The screenshot confirms both Android CI checks passed: `pull_request` and `push`; CodeRabbit review was skipped.
+- PR #1 remains open, targeting `docs/engineering-foundation`; it is not merged.
+- No merge was performed.
+
+
+## Assessment of Claude's merge conditions — 2026-12-25
+
+Claude's latest response makes merge acceptance conditional on three safety requirements:
+
+1. Detect negation anywhere in the request, not only at the beginning, and route the request to clarification before any executor binding.
+2. Detect compound requests joined by "then" / «ثم» and route them to clarification before any executor binding.
+3. Provide a later user response path for clarification questions.
+
+Code inspection of the current PR head (`e9b4fffea62b2f70a888a4e462e3a830f98a9987`) shows these are not yet fully implemented:
+- `isNegatedOpening` checks only opening negation forms. It does not scan the entire request.
+- Compound intent handling currently detects some mixed capability keywords, but does not explicitly detect "then" / «ثم» as a sequencing marker.
+- The parser produces a `NeedsClarification` question, but the current screen behavior only displays it; a complete answer-and-replan interaction has not been verified.
+
+Recommendation: do not merge PR #1 yet. Implement these three conditions as explicit acceptance criteria with unit/UI tests, then rerun CI. No source code was changed in this assessment; PR #1 remains open and unmerged.
+
+
+## Claude agreement — global negation and sequence guards (2026-12-25)
+
+Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criteria:
+
+1. After the explicit-reminder exception, any whole-word occurrence of English negation markers `not`, `don't`, `dont`, `never`, `no`, or Arabic `لا`, `لن`, `لم` returns `UNSAFE_OR_UNSUPPORTED_ACTION`.
+2. After the explicit-reminder exception, `then` or «ثم» returns `AMBIGUOUS_INTENT`.
+3. Explicit reminder prefixes are checked first; negation/sequence inside the reminder text remains reminder content.
+4. Added one test for each of the six phrases in Claude's table.
+5. Clarification-response/replanning UI is deferred to a separate issue; conjunction compound requests such as «أنشئ ملفاً واحذفه» remain a documented limitation for this phase.
+6. PR #1 remains open and unmerged. CI must validate the new source/test commit before any merge decision.
+
+
+- Follow-up source inspection caught and corrected an over-escaped Kotlin Unicode-boundary regex before CI; the final regex uses Kotlin string escapes for Java regex Unicode character classes.
+- Final implementation commit for this agreement: `52883dcd2a6267bc3c67fc3c29a7f9e875219887`.
+- CI for this exact commit: not yet reported by GitHub at the time of this note update.
+
+
+## Claude patch — Kotlin compile failure and safety marker coverage (2026-12-25)
+
+- Inspected Android CI run 51733817396 for the PR head: Gradle failed during Kotlin compilation before unit tests because `RuleBasedIntentParser.kt:64` referenced the deleted `isNegatedOpening` function.
+- Applied Claude's patch on the existing PR branch:
+  - Removed the stale `isNegatedOpening` invocation; whole-request negation detection remains the single guard.
+  - Added English negation markers `can't` and `cannot`.
+  - Normalized the curly apostrophe `’` to the straight apostrophe before matching negation.
+  - Added Arabic conjunction-attached negation forms: `ولا`, `فلا`, `ولن`, `فلن`, `ولم`, `فلم`.
+  - Added recognition of the attached Arabic sequence token `وثم`.
+- Added dedicated tests for curly-apostrophe `don’t`, `can't`, `cannot`, Arabic `ولا`, and Arabic `وثم`.
+- CI run 51733817396 failed at Kotlin compilation; no unit tests ran. A new CI run is required for this patch and must complete before reporting validation.
+- PR #1 remains open and unmerged. No changes to `main`.
+
+
+## PR #1 CI result — 2026-12-25
+
+- Rechecked the latest PR head `d3c45b2d2d533d5850b7351797c1bda357226402`.
+- Push workflow run `51734952883`: completed successfully.
+- Pull request workflow run `51734957888`: completed successfully.
+- Both Android CI runs report `completed / success`; the corresponding build job details were checked.
+- PR #1 remains open and unmerged; base branch remains `docs/engineering-foundation`.
+- No merge was performed and `main` was not modified.

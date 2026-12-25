@@ -1,4 +1,5 @@
 package com.freeuse.mobile.ui
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freeuse.mobile.agent.AgentOrchestrator
@@ -6,7 +7,7 @@ import com.freeuse.mobile.agent.DefaultAgentPlanner
 import com.freeuse.mobile.agent.DefaultApprovalStore
 import com.freeuse.mobile.agent.NoopAgentEventSink
 import com.freeuse.mobile.agent.RuleBasedIntentParser
-import com.freeuse.mobile.agent.ExecutionPlan
+import com.freeuse.mobile.agent.PlanningResult
 import com.freeuse.mobile.data.TaskEntity
 import com.freeuse.mobile.data.TaskRepository
 import com.freeuse.mobile.domain.TaskStatus
@@ -28,13 +29,13 @@ class TaskViewModel(private val repository: TaskRepository) : ViewModel() {
         approvals = DefaultApprovalStore(),
         events = NoopAgentEventSink()
     )
-    private val _latestPlan = MutableStateFlow<ExecutionPlan?>(null)
-    val latestPlan: StateFlow<ExecutionPlan?> = _latestPlan.asStateFlow()
+    private val _latestPlanningResult = MutableStateFlow<PlanningResult?>(null)
+    val latestPlanningResult: StateFlow<PlanningResult?> = _latestPlanningResult.asStateFlow()
 
     fun createTask(title: String) {
         viewModelScope.launch {
             val taskId = repository.createTask(title)
-            _latestPlan.value = orchestrator.prepare(taskId, title)
+            _latestPlanningResult.value = orchestrator.prepare(taskId, title)
         }
     }
 
