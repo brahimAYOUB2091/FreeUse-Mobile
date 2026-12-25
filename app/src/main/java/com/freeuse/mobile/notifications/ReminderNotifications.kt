@@ -71,8 +71,8 @@ object ReminderNotifications {
             .build()
 
         NotificationManagerCompat.from(context).notify(
-            "freeuse-reminder",
-            reminder.id.hashCode() and 0x7fffffff,
+            reminder.id,
+            0,
             notification
         )
     }
