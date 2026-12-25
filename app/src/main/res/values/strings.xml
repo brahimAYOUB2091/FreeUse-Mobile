@@ -1,0 +1,34 @@
+<resources>
+    <string name="app_name">FreeUse</string>
+    <string name="task_inbox">Local task inbox</string>
+    <string name="task_input_label">What should FreeUse do?</string>
+    <string name="add_task">Add task</string>
+    <string name="agent_plan_prepared">Agent plan prepared</string>
+    <string name="execution_disabled">Execution is disabled until a real capability executor is connected.</string>
+    <string name="clarification_needed">Clarification needed</string>
+    <string name="tasks_count">Tasks (%1$d)</string>
+    <string name="complete">Complete</string>
+    <string name="delete">Delete</string>
+    <string name="reminder_section">Reminders</string>
+    <string name="reminder_title">Reminder title</string>
+    <string name="reminder_date">Choose date</string>
+    <string name="reminder_time">Choose time</string>
+    <string name="reminder_zone">Time zone: %1$s</string>
+    <string name="create_reminder">Save reminder</string>
+    <string name="reminders_count">Saved reminders (%1$d)</string>
+    <string name="cancel_reminder">Cancel</string>
+    <string name="reminder_status_scheduled">Scheduled</string>
+    <string name="reminder_status_overdue">Overdue</string>
+    <string name="reminder_status_completed">Completed</string>
+    <string name="reminder_status_cancelled">Cancelled</string>
+    <string name="reminder_status_fired">Triggered</string>
+    <string name="reminder_message_saved">Reminder saved and alarm scheduled.</string>
+    <string name="reminder_message_schedule_failed">Reminder saved, but scheduling failed. The app will retry when you open it again.</string>
+    <string name="reminder_message_invalid">Choose a title and a future date and time.</string>
+    <string name="reminder_message_save_failed">The reminder could not be saved. Please try again.</string>
+    <string name="reminder_message_reschedule_failed">Some reminders could not be rescheduled. They remain saved and can be retried on the next app open.</string>
+    <string name="reminder_message_notifications_disabled">Reminder saved, but notifications are disabled. Enable notifications in Android settings to receive it.</string>
+    <string name="reminder_channel_name">Reminders</string>
+    <string name="reminder_channel_description">Notifications for reminders you create in FreeUse.</string>
+    <string name="reminder_notification_text">Scheduled for %1$s</string>
+</resources>
