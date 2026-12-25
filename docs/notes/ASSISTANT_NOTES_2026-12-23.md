@@ -267,3 +267,14 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Fix commits: `4c40146dced234681826db80981c63556d6f31ad`, `4ff2c7b52a672b81fc20dfd663cf75ccc200709b`, `eca48f2fe77653ccebcf5b919631e33a10ba4227`.
 - A new CI run must complete successfully for the latest branch head before reporting 4A validation. APK signing-certificate comparison must use two newly successful CI artifacts after the fix; do not compare failed-run artifacts.
 - No Phase 4A PR was opened or merged. `main` remains untouched.
+
+
+## Phase 4A CI confirmation and APK signing comparison — 2026-12-25
+
+- Rechecked the latest Phase 4A branch runs. Run `51752532220` completed successfully for head `ee6aacebdc7c5619dea281cee4b8cb2c6fd36161`; its `build` job passed `Test and build` and `Upload debug APK`.
+- The immediately preceding run `51752511014` also completed successfully for head `eca48f2fe77653ccebcf5b919631e33a10ba4227`; both steps passed.
+- Downloaded the actual APK artifacts from both successful runs. Both artifacts contain `app-debug.apk` (9,714,651 bytes).
+- APK file SHA-256: run `51752532220` = `590660fd60fef2909a168adffa10d07e61cee0a600a6ce1e743b3b338f13ea70`; run `51752511014` = `e98dba8baec2992552e23c4cf6edf89880054e7f36bd26685a19495809acc04a`. The APK bytes differ.
+- Parsed the APK v2 signing block and extracted the signer certificate. Certificate SHA-256: run `51752532220` = `157C168BD6987775584AC42DA10331ABEE4BBC20F76ADC75ABACBFA896B4F3DC`; run `51752511014` = `658201ADFD343BCF7E2CAC320F218428A915A5EC4D1E1D033D00E87D8D00F813`. The signing certificates differ.
+- Consequence: installing an APK from one run over an APK from the other may fail with a signature mismatch. A stable debug keystore remains an optional follow-up requiring explicit user approval; no key/secret was created or configured.
+- Phase 4A branch remains unmerged; no PR has been opened. Do not merge without explicit approval. User device testing is still required before Phase 4B.
