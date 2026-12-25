@@ -136,3 +136,13 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 - Added dedicated tests for curly-apostrophe `don’t`, `can't`, `cannot`, Arabic `ولا`, and Arabic `وثم`.
 - CI run 51733817396 failed at Kotlin compilation; no unit tests ran. A new CI run is required for this patch and must complete before reporting validation.
 - PR #1 remains open and unmerged. No changes to `main`.
+
+
+## PR #1 CI result — 2026-12-25
+
+- Rechecked the latest PR head `d3c45b2d2d533d5850b7351797c1bda357226402`.
+- Push workflow run `51734952883`: completed successfully.
+- Pull request workflow run `51734957888`: completed successfully.
+- Both Android CI runs report `completed / success`; the corresponding build job details were checked.
+- PR #1 remains open and unmerged; base branch remains `docs/engineering-foundation`.
+- No merge was performed and `main` was not modified.
