@@ -127,6 +127,21 @@ class RuleBasedIntentParserTest {
     @Test fun explicitArabicReminderWithThenAndNegationRemainsReminder() =
         assertCapability("ذكرني ثم لا تنس الدواء", "personal.reminder.create")
 
+    @Test fun curlyApostropheNegationAtEndRequiresClarification() =
+        assertNeedsClarification("send it? don’t", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun cantNegationRequiresClarification() =
+        assertNeedsClarification("send it? can't", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun cannotNegationRequiresClarification() =
+        assertNeedsClarification("send it? cannot", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun attachedArabicConjunctionNegationRequiresClarification() =
+        assertNeedsClarification("أرسل الرسالة ولا تكمل", ClarificationReason.UNSAFE_OR_UNSUPPORTED_ACTION)
+
+    @Test fun attachedArabicConjunctionThenRequiresClarification() =
+        assertNeedsClarification("أنشئ ملفاً وثم احذفه", ClarificationReason.AMBIGUOUS_INTENT)
+
     @Test fun rejectsBlankInput() {
         assertThrows(IllegalArgumentException::class.java) { parser.parse("  ") }
     }
