@@ -22,6 +22,13 @@ interface ReminderDao {
     )
     suspend fun findFutureScheduled(nowEpochMillis: Long): List<ReminderEntity>
 
+    @Query(
+        "SELECT * FROM reminders WHERE status = 'SCHEDULED' " +
+            "AND triggerInstantEpochMillis < :cutoffEpochMillis " +
+            "ORDER BY triggerInstantEpochMillis ASC"
+    )
+    suspend fun findExpiredScheduled(cutoffEpochMillis: Long): List<ReminderEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(reminder: ReminderEntity)
 
@@ -44,6 +51,25 @@ interface ReminderDao {
         expectedTriggerEpochMillis: Long,
         nowEpochMillis: Long
     ): Int
+
+    @Query(
+        "UPDATE reminders SET status = 'OVERDUE', updatedAtEpochMillis = :nowEpochMillis " +
+            "WHERE id = :id AND status = 'SCHEDULED' " +
+            "AND triggerInstantEpochMillis = :expectedTriggerEpochMillis " +
+            "AND triggerInstantEpochMillis < :cutoffEpochMillis"
+    )
+    suspend fun markOverdueIfScheduled(
+        id: String,
+        expectedTriggerEpochMillis: Long,
+        cutoffEpochMillis: Long,
+        nowEpochMillis: Long
+    ): Int
+
+    @Query(
+        "UPDATE reminders SET status = 'OVERDUE', updatedAtEpochMillis = :nowEpochMillis " +
+            "WHERE id = :id AND status = 'FIRED'"
+    )
+    suspend fun markOverdueIfFired(id: String, nowEpochMillis: Long): Int
 
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun deleteById(id: String)
