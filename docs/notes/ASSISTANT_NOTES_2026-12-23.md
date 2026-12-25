@@ -117,3 +117,8 @@ Agreed with Claude's latest proposal for the remaining Phase 2 acceptance criter
 4. Added one test for each of the six phrases in Claude's table.
 5. Clarification-response/replanning UI is deferred to a separate issue; conjunction compound requests such as «أنشئ ملفاً واحذفه» remain a documented limitation for this phase.
 6. PR #1 remains open and unmerged. CI must validate the new source/test commit before any merge decision.
+
+
+- Follow-up source inspection caught and corrected an over-escaped Kotlin Unicode-boundary regex before CI; the final regex uses Kotlin string escapes for Java regex Unicode character classes.
+- Final implementation commit for this agreement: `52883dcd2a6267bc3c67fc3c29a7f9e875219887`.
+- CI for this exact commit: not yet reported by GitHub at the time of this note update.
