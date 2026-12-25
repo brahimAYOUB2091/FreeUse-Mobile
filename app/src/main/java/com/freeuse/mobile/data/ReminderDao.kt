@@ -15,11 +15,29 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE id = :id LIMIT 1")
     suspend fun findById(id: String): ReminderEntity?
 
+    @Query(
+        "SELECT * FROM reminders WHERE status = 'SCHEDULED' " +
+            "AND triggerInstantEpochMillis > :nowEpochMillis " +
+            "ORDER BY triggerInstantEpochMillis ASC"
+    )
+    suspend fun findFutureScheduled(nowEpochMillis: Long): List<ReminderEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(reminder: ReminderEntity)
 
     @Query("UPDATE reminders SET status = :status, updatedAtEpochMillis = :updatedAt WHERE id = :id")
     suspend fun updateStatus(id: String, status: ReminderStatus, updatedAt: Long)
+
+    @Query(
+        "UPDATE reminders SET status = 'FIRED', updatedAtEpochMillis = :nowEpochMillis " +
+            "WHERE id = :id AND status = 'SCHEDULED' " +
+            "AND triggerInstantEpochMillis = :expectedTriggerEpochMillis"
+    )
+    suspend fun markFiredIfScheduled(
+        id: String,
+        expectedTriggerEpochMillis: Long,
+        nowEpochMillis: Long
+    ): Int
 
     @Query("DELETE FROM reminders WHERE id = :id")
     suspend fun deleteById(id: String)
